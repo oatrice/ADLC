@@ -1,0 +1,399 @@
+#!/usr/bin/env node
+
+/**
+ * ADLC - Agentic Development Life Cycle CLI
+ * Markdown-Driven Workflow Manager for AI-Assisted Engineering
+ */
+
+const fs = require('fs');
+const path = require('path');
+
+const VERSION = '0.1.0';
+
+// ANSI Colors
+const colors = {
+  reset: '\x1b[0m',
+  bold: '\x1b[1m',
+  dim: '\x1b[2m',
+  green: '\x1b[32m',
+  yellow: '\x1b[33m',
+  blue: '\x1b[34m',
+  cyan: '\x1b[36m',
+  red: '\x1b[31m',
+  magenta: '\x1b[35m',
+};
+
+function log(msg) {
+  console.log(msg);
+}
+
+function printHeader() {
+  log(`\n${colors.bold}${colors.cyan}====================================================${colors.reset}`);
+  log(`${colors.bold}${colors.cyan}   ADLC Toolkit CLI (v${VERSION})${colors.reset}`);
+  log(`${colors.dim}   Markdown-Driven Agentic Development Life Cycle${colors.reset}`);
+  log(`${colors.bold}${colors.cyan}====================================================${colors.reset}\n`);
+}
+
+function printHelp() {
+  printHeader();
+  log(`${colors.bold}USAGE:${colors.reset}`);
+  log(`  adlc <command> [options]\n`);
+  log(`${colors.bold}COMMANDS:${colors.reset}`);
+  log(`  ${colors.green}init${colors.reset}       Scaffold the adlc/ directory with lifecycle templates`);
+  log(`  ${colors.green}status${colors.reset}     Inspect current status and approval gates across all 4 stages`);
+  log(`  ${colors.green}validate${colors.reset}   Verify completeness and guardrail criteria in ADLC artifacts`);
+  log(`  ${colors.green}export-mr${colors.reset}  Export walkthrough and verification into a formatted MR description`);
+  log(`  ${colors.green}prompts${colors.reset}    Show or copy ADLC prompt instructions\n`);
+  log(`${colors.bold}OPTIONS:${colors.reset}`);
+  log(`  --target <dir>     Target repository directory (defaults to current directory)`);
+  log(`  --type <type>      Project type: greenfield or brownfield (default: brownfield)`);
+  log(`  --name <name>      Project / Feature name`);
+  log(`  --rules            Also install AGENTS.md, CLAUDE.md, and .cursorrules`);
+  log(`  --help, -h         Show this help message`);
+  log(`  --version, -v      Show version number\n`);
+}
+
+function parseArgs() {
+  const rawArgs = process.argv.slice(2);
+  const parsed = {
+    command: 'help',
+    target: process.cwd(),
+    type: 'brownfield',
+    name: path.basename(process.cwd()),
+    rules: false,
+    walkthrough: 'walkthrough.md',
+    verification: 'manual_verification.md',
+    output: null,
+    extra: [],
+  };
+
+  const positional = [];
+
+  for (let i = 0; i < rawArgs.length; i++) {
+    const arg = rawArgs[i];
+    if (arg === '--help' || arg === '-h') {
+      parsed.command = 'help';
+      return parsed;
+    } else if (arg === '--version' || arg === '-v') {
+      parsed.command = 'version';
+      return parsed;
+    } else if (arg === '--target' && rawArgs[i + 1]) {
+      parsed.target = path.resolve(rawArgs[++i]);
+    } else if (arg === '--type' && rawArgs[i + 1]) {
+      parsed.type = rawArgs[++i].toLowerCase();
+    } else if (arg === '--name' && rawArgs[i + 1]) {
+      parsed.name = rawArgs[++i];
+    } else if (arg === '--walkthrough' && rawArgs[i + 1]) {
+      parsed.walkthrough = rawArgs[++i];
+    } else if (arg === '--verification' && rawArgs[i + 1]) {
+      parsed.verification = rawArgs[++i];
+    } else if (arg === '--output' && rawArgs[i + 1]) {
+      parsed.output = rawArgs[++i];
+    } else if (arg === '--rules') {
+      parsed.rules = true;
+    } else if (!arg.startsWith('-')) {
+      positional.push(arg);
+    }
+  }
+
+  if (positional.length > 0) {
+    parsed.command = positional[0];
+    parsed.extra = positional.slice(1);
+  }
+
+  return parsed;
+}
+
+function getTemplateDir() {
+  return path.resolve(__dirname, '../templates');
+}
+
+function getRulesDir() {
+  return path.resolve(__dirname, '../rules');
+}
+
+function getPromptsDir() {
+  return path.resolve(__dirname, '../prompts');
+}
+
+function initCommand(options) {
+  printHeader();
+  const targetDir = options.target;
+  const adlcDir = path.join(targetDir, 'adlc');
+  const templateDir = getTemplateDir();
+
+  log(`Target Directory: ${colors.bold}${targetDir}${colors.reset}`);
+  log(`Project Mode:     ${colors.yellow}${options.type.toUpperCase()}${colors.reset}`);
+  log(`Project Name:     ${colors.bold}${options.name}${colors.reset}\n`);
+
+  if (!fs.existsSync(adlcDir)) {
+    fs.mkdirSync(adlcDir, { recursive: true });
+    log(`[+] Created directory: ${colors.green}adlc/${colors.reset}`);
+  }
+
+  const files = [
+    { tmpl: 'intent.template.md', dest: 'intent.md' },
+    { tmpl: 'spec.template.md', dest: 'spec.md' },
+    { tmpl: 'context_layer.template.md', dest: 'context_layer.md' },
+    { tmpl: 'plan.template.md', dest: 'plan.md' },
+    { tmpl: 'eval_harness.template.md', dest: 'eval_harness.md' },
+  ];
+
+  files.forEach(({ tmpl, dest }) => {
+    const destPath = path.join(adlcDir, dest);
+    if (!fs.existsSync(destPath)) {
+      const srcPath = path.join(templateDir, tmpl);
+      let content = fs.readFileSync(srcPath, 'utf8');
+      content = content.replace(/\[ชื่อโปรเจกต์หรือ Repository เช่น FonTokMai-Android\]/g, options.name);
+      content = content.replace(/\[Greenfield \(โปรเจกต์ใหม่\) \| Brownfield \(โปรเจกต์เดิม\)\]/g, options.type === 'greenfield' ? 'Greenfield' : 'Brownfield');
+      fs.writeFileSync(destPath, content, 'utf8');
+      log(`[+] Created artifact:  ${colors.green}adlc/${dest}${colors.reset}`);
+    } else {
+      log(`[~] Exists (kept):     ${colors.dim}adlc/${dest}${colors.reset}`);
+    }
+  });
+
+  if (options.rules) {
+    const rulesDir = getRulesDir();
+    const ruleFiles = ['AGENTS.md', 'CLAUDE.md', '.cursorrules', '.windsurfrules'];
+    ruleFiles.forEach((file) => {
+      const src = path.join(rulesDir, file);
+      const dest = path.join(targetDir, file);
+      if (fs.existsSync(src) && !fs.existsSync(dest)) {
+        fs.copyFileSync(src, dest);
+        log(`[+] Added Agent Rule:  ${colors.blue}${file}${colors.reset}`);
+      }
+    });
+  }
+
+  log(`\n${colors.bold}${colors.green}✔ ADLC Workflow initialized successfully!${colors.reset}`);
+  log(`\nNext steps:`);
+  log(`  1. Open ${colors.bold}adlc/intent.md${colors.reset} to define the problem statement and boundaries.`);
+  log(`  2. Or run ${colors.bold}adlc prompts 1${colors.reset} to copy the prompt for your AI agent.`);
+  log(`  3. Run ${colors.bold}adlc status${colors.reset} anytime to inspect stage progress and approval gates.\n`);
+}
+
+function statusCommand(options) {
+  printHeader();
+  const adlcDir = path.join(options.target, 'adlc');
+
+  if (!fs.existsSync(adlcDir)) {
+    log(`${colors.red}Error:${colors.reset} No adlc/ directory found at ${options.target}`);
+    log(`Run ${colors.bold}adlc init${colors.reset} to scaffold this project.\n`);
+    process.exit(1);
+  }
+
+  log(`Workspace: ${colors.bold}${options.target}${colors.reset}\n`);
+
+  const stages = [
+    { name: 'Stage 1: Intent', file: 'intent.md', reqCheck: 'Reviewed & Approved by Human Lead' },
+    { name: 'Stage 2: Specification', file: 'spec.md', reqCheck: 'Reviewed & Approved by System Architect' },
+    { name: 'Stage 2 (Supp): Context Layer', file: 'context_layer.md', reqCheck: null },
+    { name: 'Stage 3: Execution Plan', file: 'plan.md', reqCheck: 'Checkpoint 1 (Pre-code Approval)' },
+    { name: 'Stage 4: Evaluation Harness', file: 'eval_harness.md', reqCheck: 'Deterministic Suite:' },
+  ];
+
+  stages.forEach((stage, idx) => {
+    const filePath = path.join(adlcDir, stage.file);
+    if (!fs.existsSync(filePath)) {
+      log(`${colors.dim}[ ] ${stage.name} (${stage.file})${colors.reset} - ${colors.red}MISSING${colors.reset}`);
+      return;
+    }
+
+    const content = fs.readFileSync(filePath, 'utf8');
+    const hasApproval = stage.reqCheck ? content.includes(`[x] **${stage.reqCheck}`) || content.includes(`[X] **${stage.reqCheck}`) || content.includes(`[x] ${stage.reqCheck}`) : true;
+    
+    // Count completed tasks vs total checkboxes
+    const totalChecks = (content.match(/\[[ xX]\]/g) || []).length;
+    const completedChecks = (content.match(/\[[xX]\]/g) || []).length;
+
+    let statusTag = `${colors.green}READY${colors.reset}`;
+    if (stage.reqCheck && !hasApproval) {
+      statusTag = `${colors.yellow}PENDING HUMAN SIGN-OFF${colors.reset}`;
+    }
+
+    log(`${colors.bold}${stage.name}${colors.reset} [${colors.cyan}adlc/${stage.file}${colors.reset}]`);
+    log(`    Status:      ${statusTag}`);
+    log(`    Checklist:   ${completedChecks}/${totalChecks} items checked`);
+    log(``);
+  });
+}
+
+function validateCommand(options) {
+  printHeader();
+  const adlcDir = path.join(options.target, 'adlc');
+
+  if (!fs.existsSync(adlcDir)) {
+    log(`${colors.red}Error:${colors.reset} No adlc/ directory found at ${options.target}`);
+    process.exit(1);
+  }
+
+  log(`Validating ADLC Artifacts in: ${colors.bold}${adlcDir}${colors.reset}\n`);
+
+  let allValid = true;
+
+  const checks = [
+    {
+      file: 'intent.md',
+      rules: [
+        { label: 'Problem Statement & Outcome', test: (c) => /## 1\. Problem Statement/i.test(c) },
+        { label: 'Context & Business Rules', test: (c) => /## 2\. Context/i.test(c) },
+        { label: 'Permission Boundaries & Constraints', test: (c) => /## 3\. Permission Boundaries/i.test(c) },
+        { label: 'Evidence for Next Step', test: (c) => /## 4\. Evidence/i.test(c) },
+      ],
+    },
+    {
+      file: 'spec.md',
+      rules: [
+        { label: 'User Stories & Acceptance Criteria', test: (c) => /## 1\. User Stories/i.test(c) },
+        { label: 'System Architecture', test: (c) => /## 2\. System Architecture/i.test(c) },
+        { label: 'Data Schema or API Contract', test: (c) => /## 3\. (Data Schema|API Contracts|Contracts)/i.test(c) },
+        { label: 'Deterministic SDLC vs Probabilistic ADLC Boundary', test: (c) => /(SDLC vs ADLC|Deterministic.*Probabilistic)/i.test(c) },
+      ],
+    },
+    {
+      file: 'context_layer.md',
+      rules: [
+        { label: 'Governed Tool & API Inventory', test: (c) => /Tool.*Inventory/i.test(c) },
+        { label: 'Token & Latency Budget', test: (c) => /Token.*Budget/i.test(c) },
+      ],
+    },
+    {
+      file: 'plan.md',
+      rules: [
+        { label: 'Step-by-Step Tasks', test: (c) => /## 1\. Step-by-Step/i.test(c) },
+        { label: 'Risk, Impact & Rollback Strategy', test: (c) => /## 2\. Risk & Impact/i.test(c) },
+        { label: 'Human-in-the-loop Checkpoints', test: (c) => /Human-in-the-loop Checkpoints/i.test(c) },
+      ],
+    },
+    {
+      file: 'eval_harness.md',
+      rules: [
+        { label: 'Deterministic Test Suite (SDLC Gate)', test: (c) => /Deterministic Tests/i.test(c) },
+        { label: 'Probabilistic Evaluation Suite (ADLC Gate)', test: (c) => /Probabilistic Evaluation/i.test(c) },
+        { label: 'Token Economics & Latency Guardrails', test: (c) => /(Token Economics|Latency Guardrails)/i.test(c) },
+      ],
+    },
+  ];
+
+  checks.forEach(({ file, rules }) => {
+    const filePath = path.join(adlcDir, file);
+    if (!fs.existsSync(filePath)) {
+      log(`${colors.red}✖ Missing:${colors.reset} adlc/${file}`);
+      allValid = false;
+      return;
+    }
+
+    const content = fs.readFileSync(filePath, 'utf8');
+    log(`${colors.bold}adlc/${file}${colors.reset}`);
+    rules.forEach(({ label, test }) => {
+      const passed = test(content);
+      if (passed) {
+        log(`  ${colors.green}✔${colors.reset} ${label}`);
+      } else {
+        log(`  ${colors.red}✖ Missing section:${colors.reset} ${label}`);
+        allValid = false;
+      }
+    });
+    log('');
+  });
+
+  if (allValid) {
+    log(`${colors.bold}${colors.green}✔ All ADLC artifacts comply with lifecycle standards!${colors.reset}\n`);
+  } else {
+    log(`${colors.bold}${colors.yellow}⚠ Some artifacts are missing required sections or guardrails.${colors.reset}\n`);
+  }
+}
+
+function exportMrCommand(options) {
+  printHeader();
+  log(`${colors.bold}Exporting Merge Request / PR Description...${colors.reset}\n`);
+
+  const walkthroughPath = path.resolve(options.target, options.walkthrough);
+  const verificationPath = path.resolve(options.target, options.verification);
+  const planPath = path.resolve(options.target, 'adlc/plan.md');
+
+  let mrBody = `# Merge Request Description\n\n`;
+  mrBody += `> Generated via ADLC Lifecycle Manager\n\n`;
+
+  if (fs.existsSync(planPath)) {
+    const planContent = fs.readFileSync(planPath, 'utf8');
+    const riskMatch = planContent.match(/## 2\. Risk & Impact Analysis([\s\S]*?)(?=##|$)/);
+    if (riskMatch) {
+      mrBody += `## Risk & Impact Analysis\n${riskMatch[1].trim()}\n\n---\n\n`;
+    }
+  }
+
+  if (fs.existsSync(walkthroughPath)) {
+    mrBody += `## Walkthrough & Changes\n\n`;
+    mrBody += fs.readFileSync(walkthroughPath, 'utf8') + `\n\n---\n\n`;
+    log(`[+] Included: ${colors.green}${options.walkthrough}${colors.reset}`);
+  } else {
+    log(`[-] Not found (skipped): ${colors.yellow}${options.walkthrough}${colors.reset}`);
+  }
+
+  if (fs.existsSync(verificationPath)) {
+    mrBody += `## Manual Verification Steps\n\n`;
+    mrBody += fs.readFileSync(verificationPath, 'utf8') + `\n\n`;
+    log(`[+] Included: ${colors.green}${options.verification}${colors.reset}`);
+  } else {
+    log(`[-] Not found (skipped): ${colors.yellow}${options.verification}${colors.reset}`);
+  }
+
+  if (options.output) {
+    fs.writeFileSync(path.resolve(options.target, options.output), mrBody, 'utf8');
+    log(`\n${colors.bold}${colors.green}✔ Saved MR Description to: ${options.output}${colors.reset}\n`);
+  } else {
+    log(`\n${colors.bold}MR Description Output:${colors.reset}\n`);
+    log(`${colors.dim}----------------------------------------------------${colors.reset}`);
+    log(mrBody);
+    log(`${colors.dim}----------------------------------------------------${colors.reset}\n`);
+    log(`${colors.cyan}Tip:${colors.reset} Use ${colors.bold}adlc export-mr --output mr_description.md${colors.reset} to write to a file, or pipe directly to glab/gh CLI.`);
+  }
+}
+
+function promptsCommand(promptIndex) {
+  const promptsDir = getPromptsDir();
+  const promptMap = {
+    '1': '01_intent_prompt.md',
+    '2': '02_spec_and_context_prompt.md',
+    '3': '03_plan_prompt.md',
+    '4': '04_eval_harness_prompt.md',
+  };
+
+  const file = promptMap[promptIndex] || 'README.md';
+  const filePath = path.join(promptsDir, file);
+  if (fs.existsSync(filePath)) {
+    log(fs.readFileSync(filePath, 'utf8'));
+  } else {
+    log(`${colors.red}Prompt not found:${colors.reset} Choose 1, 2, 3, or 4.`);
+  }
+}
+
+// Main execution entry point
+const options = parseArgs();
+
+switch (options.command) {
+  case 'init':
+    initCommand(options);
+    break;
+  case 'status':
+    statusCommand(options);
+    break;
+  case 'validate':
+    validateCommand(options);
+    break;
+  case 'export-mr':
+    exportMrCommand(options);
+    break;
+  case 'prompts':
+    promptsCommand(options.extra[0] || 'all');
+    break;
+  case 'version':
+    log(`ADLC CLI v${VERSION}`);
+    break;
+  case 'help':
+  default:
+    printHelp();
+    break;
+}

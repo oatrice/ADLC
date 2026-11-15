@@ -1,0 +1,23 @@
+{
+  "name": "adlc",
+  "version": "0.1.0",
+  "description": "Agentic Development Life Cycle (ADLC) Markdown-Driven Toolkit & CLI",
+  "main": "bin/adlc",
+  "bin": {
+    "adlc": "./bin/adlc"
+  },
+  "scripts": {
+    "test": "node bin/adlc --help"
+  },
+  "keywords": [
+    "adlc",
+    "ai-agents",
+    "workflow",
+    "cursor",
+    "claude-code",
+    "windsurf",
+    "antigravity"
+  ],
+  "author": "oatrice",
+  "license": "MIT"
+}

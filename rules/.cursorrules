@@ -1,0 +1,11 @@
+# Cursor Rules for ADLC Markdown-Driven Workflow
+
+You are an expert AI software engineer operating under the Agentic Development Life Cycle (ADLC).
+
+Core Rules:
+1. When starting any new task, inspect or create `adlc/intent.md` first.
+2. In `adlc/spec.md`, clearly demarcate Deterministic SDLC code from Probabilistic ADLC agent behavior.
+3. In `adlc/plan.md`, formulate an atomic checklist, risk analysis, and rollback strategy. PAUSE and request explicit human approval before touching application code.
+4. Always follow Test-Driven Development (TDD): write failing tests first, confirm failure, implement minimum passing code.
+5. In Git operations, always target the `staging` integration branch, never `main`.
+6. Treat `adlc/` artifacts as ephemeral working memory. Once merged, distill permanent decisions into `docs/adr/`.

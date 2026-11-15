@@ -1,0 +1,163 @@
+# ADLC (Agentic Development Life Cycle) Toolkit
+
+[![ADLC Version](https://img.shields.io/badge/ADLC-v0.1.0-blue.svg)](./package.json)
+[![Lifecycle](https://img.shields.io/badge/Workflow-Markdown--Driven-success.svg)](#the-markdown-driven-workflow)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+
+ชุดเครื่องมือและแนวทางปฏิบัติมาตรฐานสำหรับ **Agentic Development Life Cycle (ADLC)** บนปรัชญา **Markdown-Driven Workflow** ออกแบบมาเพื่อให้วิศวกรซอฟต์แวร์สามารถสั่งการและควบคุม AI Agent (เช่น Claude Code, Cursor, Windsurf, Antigravity, ChatGPT, Gemini) ให้ทำงานได้อย่างมีทิศทาง ปลอดภัย ไม่ทำลายระบบเดิม และมีระบบวัดผลที่จับต้องได้
+
+$$\Large \text{intent.md} \longrightarrow \text{spec.md} \ \& \ \text{context\_layer.md} \longrightarrow \text{plan.md} \longrightarrow \text{eval\_harness.md}$$
+
+---
+
+## 📑 สารบัญ (Table of Contents)
+1. [ปรัชญาและแนวคิดของ ADLC](#-ปรัชญาและแนวคิดของ-adlc)
+2. [วงจร 4 ขั้นตอน (Markdown-Driven Workflow)](#-วงจร-4-ขั้นตอน-markdown-driven-workflow)
+3. [การแบ่งขอบเขต SDLC vs ADLC (Deterministic vs Probabilistic)](#-การแบ่งขอบเขต-sdlc-vs-adlc)
+4. [การจัดการวงจรชีวิต Artifacts (ตามมาตรฐาน AI Agent Artifact Lifecycle)](#-การจัดการวงจรชีวิต-artifacts)
+5. [การติดตั้งและใช้งาน CLI (`adlc`)](#-การติดตั้งและใช้งาน-cli-adlc)
+6. [กรณีศึกษาจริง (Brownfield & Greenfield Examples)](#-กรณีศึกษาจริง-case-studies)
+7. [การเชื่อมต่อกับ AI Editors และ Agents](#-การเชื่อมต่อกับ-ai-editors-และ-agents)
+
+---
+
+## 💡 ปรัชญาและแนวคิดของ ADLC
+
+การพัฒนาซอฟต์แวร์ด้วย AI Agent แตกต่างจาก SDLC ดั้งเดิมอย่างสิ้นเชิง:
+- **ปัญหาของ AI ในปัจจุบัน:** หากสั่งงานด้วยข้อความสั้นๆ AI มักจะตัดสินใจแทนเราจนเกินขอบเขต แอบแก้ไขสถาปัตยกรรมเดิม (Architecture Erosion) ลบโค้ดที่มีความเสี่ยง หรือสร้างฟังก์ชันที่ดูเหมือนจะทำงานได้แต่แท้จริงแล้วคือข้อมูลหลอน (Hallucination)
+- **หัวใจของ ADLC:** 
+  1. **Markdown เป็น State Machine:** ใช้เอกสาร Markdown 4 ขั้นตอนเป็นทั้งหน่วยความจำและตัวควบคุมสถานะ
+  2. **Negative Constraints First:** กำหนดขอบเขตข้อห้าม (สิ่งที่ Agent ห้ามทำเด็ดขาด) ตั้งแต่นาทีแรก
+  3. **Human-in-the-loop Gatekeeper:** บังคับให้ Agent หยุดรอการอนุมัติแผนงานจากมนุษย์ก่อนแตะต้องโค้ดจริง
+  4. **Cost & Latency Guardrails:** คุมงบ Token และเวลาประมวลผลให้อยู่ในกรอบเสมอ
+
+---
+
+## 🔄 วงจร 4 ขั้นตอน (Markdown-Driven Workflow)
+
+| ขั้นตอน | เอกสารกำกับ | หน้าที่และสาระสำคัญ | เกณฑ์การอนุมัติ (Gate) |
+| :--- | :--- | :--- | :--- |
+| **Stage 1: Intent** | `adlc/intent.md` | ระบุปัญหาที่แท้จริง, ผู้ใช้เป้าหมาย, และขอบเขตข้อห้าม (Strict DO NOT TOUCH) | มนุษย์ตอบคำถาม 3-5 ข้อ และ Sign-off |
+| **Stage 2: Spec & Context** | `adlc/spec.md`<br>`adlc/context_layer.md` | ออกแบบ User Stories (Gherkin), Schema/API, สิทธิ์เครื่องมือ (Tool Permissions) และเพดาน Token Budget | สถาปนิกตรวจทานความสอดคล้อง |
+| **Stage 3: Plan** | `adlc/plan.md` | แตกงานทีละก้าวแบบ TDD, ประเมินความเสี่ยง, วางแผน Rollback และแบ่งงาน Sub-agents | **ห้ามเขียนโค้ดจนกว่ามนุษย์จะสั่งอนุมัติ** |
+| **Stage 4: Evaluation** | `adlc/eval_harness.md` | ชุดทดสอบ 2 ชั้น: Unit Test แบบ Pass/Fail 100% + การประเมินสถานการณ์จำลอง AI 10 เคส | ผลคะแนน $\ge 90\%$ และ Hallucination 0% |
+
+---
+
+## ⚖️ การแบ่งขอบเขต SDLC vs ADLC
+
+หนึ่งในกุญแจสำคัญที่ทำให้ระบบมีความเสถียรระดับ Enterprise คือการแยกตรรกะระบบออกเป็น 2 ระนาบอย่างชัดเจน:
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                       Deterministic SDLC Gate                          │
+│  - ตรรกะคณิตศาสตร์, การคำนวณเวกเตอร์, ฐานข้อมูล, API Routing           │
+│  - กฎ: ต้องมี Unit Test ครอบคลุม และต้องได้ผลลัพธ์ Pass/Fail 100%      │
+└───────────────────────────────────┬────────────────────────────────────┘
+                                    │ Feed validated data
+                                    ▼
+┌────────────────────────────────────────────────────────────────────────┐
+│                       Probabilistic ADLC Gate                          │
+│  - การสรุปใจความ, การให้คำแนะนำตามบริบทผู้ใช้, Conversational Nuances  │
+│  - กฎ: วัดผลด้วย Eval Harness (Context Grounding >= 90%, 0% False)    │
+│  - Fallback: มี Circuit Breaker สลับใช้ Template ทันทีหาก AI ช้า/ไม่ชัวร์│
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 📦 การจัดการวงจรชีวิต Artifacts (Artifact Lifecycle)
+
+ตามแนวทาง **AI Agent Artifact Lifecycle Management**:
+
+1. **เอกสารใน `adlc/` คือ Ephemeral Working Memory (กระดาษทด):**
+   - ไฟล์อย่าง `plan.md`, `walkthrough.md`, และ `manual_verification.md` มีประโยชน์สูงสุดขณะกำลังพัฒนา
+   - ห้ามคอมมิตไฟล์กระดาษทดเหล่านี้เข้ากิ่ง `main` โดยตรงเพื่อป้องกัน Repository Bloat
+2. **Merge Request (MR) Description คือปลายทางถาวร:**
+   - เมื่อ Agent ทำงานเสร็จ ให้ใช้คำสั่ง `adlc export-mr` เพื่อรวบรวม `walkthrough.md` และขั้นตอนทดสอบ `manual_verification.md` ไปใส่ไว้ในคำอธิบายของ MR ใน GitLab/GitHub
+   - ทำให้ Reviewer ตรวจสอบขั้นตอนการรันเทสได้ง่าย โดยไม่ต้องมีไฟล์ตกค้างใน Git Tree
+3. **สกัดการตัดสินใจใหญ่เป็น ADR:**
+   - การตัดสินใจเชิงสถาปัตยกรรมสำคัญที่เกิดขึ้นระหว่าง ADLC จะถูกสกัดเป็น Architecture Decision Record (ADR) ลงใน `docs/adr/` อย่างเป็นทางการ
+
+---
+
+## 🛠️ การติดตั้งและใช้งาน CLI (`adlc`)
+
+CLI ของ ADLC พัฒนาด้วย Node.js แบบ Zero External Dependency พร้อมใช้งานทันที:
+
+### 1. ติดตั้งหรือรันผ่านคำสั่งย่อ
+```bash
+# รันผ่าน CLI โดยตรง
+./bin/adlc --help
+
+# หรือ Link เข้า Global PATH ของเครื่อง
+npm link
+```
+
+### 2. สร้างโครงสร้าง ADLC ในโปรเจกต์ใหม่หรือเดิม
+```bash
+# สำหรับโปรเจกต์เดิม (Brownfield เช่น FonTokMai)
+adlc init --target "/path/to/my-project" --type brownfield --name "FonTokMai-Android" --rules
+
+# สำหรับโปรเจกต์ใหม่ (Greenfield)
+adlc init --target "./my-new-app" --type greenfield --name "MyNewApp" --rules
+```
+
+### 3. ตรวจสอบสถานะการทำงานและจุดตรวจอนุมัติ (Status Check)
+```bash
+adlc status
+```
+*ตัวอย่างการแสดงผล:*
+```text
+Stage 1: Intent [adlc/intent.md]
+    Status:      READY
+    Checklist:   4/4 items checked
+
+Stage 2: Specification [adlc/spec.md]
+    Status:      READY
+    Checklist:   5/5 items checked
+
+Stage 3: Execution Plan [adlc/plan.md]
+    Status:      PENDING HUMAN SIGN-OFF
+    Checklist:   2/8 items checked
+```
+
+### 4. ส่งออกคำอธิบายสำหรับ Merge Request (MR Export)
+```bash
+# รวม walkthrough.md และ manual_verification.md เป็น MR Description
+adlc export-mr --output mr_description.md
+
+# นำไปเปิด Merge Request เข้า staging ได้ทันที
+glab mr create --target-branch staging --description "$(cat mr_description.md)"
+```
+
+---
+
+## 📂 กรณีศึกษาจริง (Case Studies)
+
+โปรเจกต์นี้มีตัวอย่างการประยุกต์ใช้งานจริงให้ศึกษาในโฟลเดอร์ [`examples/`](./examples/):
+
+1. **[Brownfield Case Study: FonTokMai (`examples/brownfield-fontokmai/`)](./examples/brownfield-fontokmai/):**
+   - การเพิ่มฟีเจอร์ AI Nowcasting บนแอปเรดาร์ฝน `FonTokMai-Android` โดยเคารพสถาปัตยกรรม On-device ตาม **ADR-0002**
+   - ข้อห้ามเข้มงวด: ห้ามแตะต้อง `RadarTileEngine.kt` และห้ามแก้ Schema SQLite เดิม
+   - ตัวอย่างการสกัดผลลัพธ์เป็น [ADR-0004](./examples/brownfield-fontokmai/fontokmai-docs-adr/0004-ai-nowcasting-engine.md)
+2. **[Greenfield Case Study: RainWise (`examples/greenfield-smart-alert/`)](./examples/greenfield-smart-alert/):**
+   - การสร้างบริการพยากรณ์อากาศแจ้งเตือนรายวันบน Cloud Run ตั้งแต่เริ่มต้น
+   - ออกแบบตามกฎ Fast Webhook Response ($< 200\text{ ms}$) และคุมต้นทุนต่อครั้งไม่เกิน $\$0.0005$
+
+---
+
+## 🤖 การเชื่อมต่อกับ AI Editors และ Agents
+
+ในโฟลเดอร์ [`rules/`](./rules/) และ [`prompts/`](./prompts/) ได้จัดเตรียมการตั้งค่าพร้อมใช้สำหรับทุกเครื่องมือ:
+
+- **Claude Code CLI:** คัดลอก [`rules/CLAUDE.md`](./rules/CLAUDE.md) ไปไว้ที่ Root ของโปรเจกต์คุณ
+- **Cursor IDE:** คัดลอก [`rules/.cursorrules`](./rules/.cursorrules) ไปไว้ที่ Root
+- **Windsurf IDE:** คัดลอก [`rules/.windsurfrules`](./rules/.windsurfrules) ไปไว้ที่ Root
+- **Universal Agents:** ไฟล์ [`rules/AGENTS.md`](./rules/AGENTS.md) ครอบคลุมทั้ง TDD, กฎการแตก Branch เข้า `staging`, และ Fast Webhook Pattern
+- **Antigravity Skill:** ติดตั้ง [`skills/adlc/SKILL.md`](./skills/adlc/SKILL.md) เพื่อให้ Agent ใน Antigravity ดำเนินการตามลูป ADLC โดยอัตโนมัติ
+
+---
+
+## 📄 License
+MIT License - ดูรายละเอียดในไฟล์ [LICENSE](./LICENSE)

@@ -1,0 +1,7 @@
+# Windsurf Rules for ADLC Markdown-Driven Workflow
+
+1. Always operate through the ADLC cycle: intent -> spec -> plan -> eval.
+2. In plan.md, declare human checkpoints. Do not apply edits until user grants execution approval.
+3. Keep Deterministic SDLC code separated from Probabilistic AI code.
+4. Adhere to TDD (Red-Green-Refactor) and never PR directly to main (always use staging).
+5. Prepare MR descriptions from walkthrough and verification artifacts rather than polluting repository commits.
