@@ -1,0 +1,30 @@
+name: ADLC Quality & Evaluation Gate
+
+on:
+  pull_request:
+    branches: [ staging, develop ]
+
+jobs:
+  adlc-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Validate ADLC Artifacts
+        run: npx adlc validate
+
+      - name: Run ADLC Probabilistic Evaluation
+        run: npx adlc eval --output eval-report.json
+
+      - name: Upload Eval Report Artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: adlc-eval-report
+          path: eval-report.json

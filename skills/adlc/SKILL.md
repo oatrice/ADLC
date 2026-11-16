@@ -1,20 +1,22 @@
 ---
 name: adlc
-description: "Agentic Development Life Cycle (ADLC) orchestrator: Markdown-driven workflow (intent -> spec -> plan -> eval) with deterministic/probabilistic gates and human-in-the-loop checkpoints."
+description: "Agentic Development Life Cycle (ADLC) orchestrator: Markdown-driven workflow (intent -> spec -> plan -> eval) with deterministic/probabilistic gates, pre-commit guards, automated ADR distillation, and parallel sub-agent orchestration."
 risk: unknown
 source: user
 date_added: "2026-11-15"
 ---
 
-# Agentic Development Life Cycle (ADLC) Skill
+# Agentic Development Life Cycle (ADLC) Skill (v0.2.0)
 
-This skill guides AI agents through the **Markdown-driven ADLC lifecycle**:
+This skill guides AI agents through the **Markdown-driven ADLC lifecycle** and automates quality, safety, and artifact lifecycle management:
 
 $$\text{adlc/intent.md} \longrightarrow \text{adlc/spec.md} \ \& \ \text{context\_layer.md} \longrightarrow \text{adlc/plan.md} \longrightarrow \text{adlc/eval\_harness.md}$$
 
+---
+
 ## When to Use
 - Starting any new Greenfield project or module.
-- Introducing a new feature or complex refactoring to a Brownfield codebase (such as `FonTokMai`, `FonTokMai-Android`, `FonTokMai-iOS`).
+- Introducing a new feature or complex refactoring to a Brownfield codebase (such as `FonTokMai-Android`, `FonTokMai-iOS`, `FonTokMai-Docs`).
 - Planning architecture changes before modifying code.
 - Preventing AI agents from hallucinating, breaking existing contracts, or bypassing human approval gates.
 
@@ -43,17 +45,46 @@ $$\text{adlc/intent.md} \longrightarrow \text{adlc/spec.md} \ \& \ \text{context
 2. **Impact & Risk Analysis:** Breaking changes and rollback strategy (Feature flag / Git revert).
 3. **Parallel Sub-agent Allocation:** Decouple deterministic tasks from evaluation/prompt engineering.
 4. **MANDATORY GATE:** **DO NOT WRITE IMPLEMENTATION CODE** until the user explicitly responds with approval (e.g. *"อนุมัติแผน เริ่มเขียนโค้ดตาม plan.md ได้"*).
+5. **Git Pre-commit Guard:** Run `adlc guard` to enforce that unapproved code or protected files are blocked from commits.
 
 ### Stage 4: Evaluation Harness (`adlc/eval_harness.md`)
 1. **Deterministic Tests:** Unit & integration test commands (must pass 100%).
 2. **Probabilistic Evaluation Suite:** At least 10 realistic test scenarios & edge cases.
    - Measure Context Grounding ($\ge 90\%$) and Hallucination Rate ($0\%$).
    - Enforce Token Economics & Latency (p95 threshold).
-3. **Automated Continuous Eval Script:** Ready for integration with CI/CD.
+3. **Automated Evaluation Runner:** Execute `adlc eval --output eval-report.json` to verify passing score for CI/CD.
 
 ---
 
-## Integration with Artifact Lifecycle (`ai_agent_artifact_lifecycle.md`)
-1. **Ephemeral Working Memory:** The `adlc/` artifacts serve as active working memory.
-2. **Merge Request Destination:** When completing a task, copy the contents of `walkthrough.md` and `manual_verification.md` directly into the Pull Request / Merge Request description.
-3. **Architecture Decision Records (ADRs):** Distill permanent architectural choices into `docs/adr/`.
+## Parallel Sub-Agent Swarm Orchestration
+
+When coordinating complex features, orchestrate parallel sub-agents according to the following roles:
+
+```
+                          ┌───────────────────────────┐
+                          │   ADLC Coordinator Agent  │
+                          └─────────────┬─────────────┘
+                                        │
+      ┌──────────────────┬──────────────┴───────────────┬──────────────────┐
+      ▼                  ▼                              ▼                  ▼
+┌───────────┐      ┌───────────┐                  ┌───────────┐      ┌───────────┐
+│ Architect │      │  TDD Red  │                  │ Core Dev  │      │ QA & Eval │
+│ Sub-agent │      │ Sub-agent │                  │ Sub-agent │      │ Sub-agent │
+└─────┬─────┘      └─────┬─────┘                  └─────┬─────┘      └─────┬─────┘
+      │                  │                              │                  │
+   Drafts             Generates                      Implements          Runs eval
+ spec & ctx         failing tests                   clean logic          scenarios
+```
+
+1. **Architect Sub-agent:** Owns `adlc/spec.md` and `context_layer.md`.
+2. **TDD Red Sub-agent:** Writes unit tests according to spec; confirms failure.
+3. **Core Dev Sub-agent:** Implements deterministic code to pass tests.
+4. **QA & Eval Sub-agent:** Executes `adlc eval` across all 10 probabilistic scenarios.
+
+---
+
+## Artifact Lifecycle & Knowledge Distillation (`ai_agent_artifact_lifecycle.md`)
+
+1. **Ephemeral Working Memory:** The `adlc/` artifacts serve as active working memory during development.
+2. **MR Description Export:** Run `adlc export-mr --output mr_description.md` to prepare GitLab/GitHub MR bodies without polluting Git history.
+3. **Automatic ADR Distillation:** Once merged, run `adlc distill --target docs/adr` to distill the decisions and consequences into a permanent Architecture Decision Record.

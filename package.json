@@ -1,6 +1,6 @@
 {
   "name": "adlc",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Agentic Development Life Cycle (ADLC) Markdown-Driven Toolkit & CLI",
   "main": "bin/adlc",
   "bin": {

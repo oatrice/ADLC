@@ -1,6 +1,6 @@
 # ADLC (Agentic Development Life Cycle) Toolkit
 
-[![ADLC Version](https://img.shields.io/badge/ADLC-v0.1.0-blue.svg)](./package.json)
+[![ADLC Version](https://img.shields.io/badge/ADLC-v0.2.0-blue.svg)](./package.json)
 [![Lifecycle](https://img.shields.io/badge/Workflow-Markdown--Driven-success.svg)](#the-markdown-driven-workflow)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
@@ -122,7 +122,29 @@ Stage 3: Execution Plan [adlc/plan.md]
     Checklist:   2/8 items checked
 ```
 
-### 4. ส่งออกคำอธิบายสำหรับ Merge Request (MR Export)
+### 4. ติดตั้ง Git Pre-commit Guard (ป้องกัน AI แก้โค้ดก่อนได้รับอนุมัติ)
+```bash
+# ติดตั้ง Git Hook ให้รัน adlc guard อัตโนมัติทุกครั้งก่อน git commit
+adlc install-hooks
+
+# หรือรันตรวจสอบด้วยตนเอง
+adlc guard
+```
+*ระบบจะบล็อก commit ทันทีหากตรวจพบว่า AI พยายามแก้โค้ดโดยที่มนุษย์ยังไม่ได้ Approve ใน `plan.md` หรือแตะไฟล์ในส่วน Strict DO NOT TOUCH Zones*
+
+### 5. รันชุดประเมินผลอัตโนมัติ (Executable Eval Runner)
+```bash
+# รันประเมินผลทั้ง 10 Scenarios ใน eval_harness.md และคำนวณ Grounding Score
+adlc eval --output eval-report.json
+```
+
+### 6. สกัดการตัดสินใจเป็น ADR ถาวร (Auto Distillation)
+```bash
+# แปลงผลลัพธ์จาก intent + spec + plan + eval เป็น ADR ลงใน docs/adr/ อัตโนมัติ
+adlc distill --target . --title "AI Weather Alert Context Engine"
+```
+
+### 7. ส่งออกคำอธิบายสำหรับ Merge Request (MR Export)
 ```bash
 # รวม walkthrough.md และ manual_verification.md เป็น MR Description
 adlc export-mr --output mr_description.md
