@@ -184,4 +184,33 @@ Verification steps for reviewer:
   console.log('  ✔ Test 7 passed: Multipart form-data body builder');
 }
 
+// Test 8: Generate Standalone HTML Verification & Test Result Report
+{
+  const evidence = {
+    title: 'Verification Report: Feature Payment',
+    stage: 'Stage 4: Evaluation',
+    totalCount: 2,
+    completedCount: 2,
+    percent: 100,
+    steps: [
+      { text: 'Unit tests 100% green', checked: true },
+      { text: 'Mock webhook verified', checked: true },
+    ],
+    screenshots: ['.agents/screenshots/test_screenshot.png'],
+  };
+
+  const tempHtmlPath = path.join(__dirname, 'test_report.tmp.html');
+  const result = hitl.generateHtmlReport(evidence, tempHtmlPath);
+
+  assert.ok(fs.existsSync(tempHtmlPath), 'HTML report file should be written');
+  assert.ok(result.html.includes('Verification Report: Feature Payment'), 'Contains title');
+  assert.ok(result.html.includes('Unit tests 100% green'), 'Contains test steps');
+  assert.ok(result.html.includes('100%'), 'Contains percentage badge');
+  assert.ok(result.html.includes('.agents/screenshots/test_screenshot.png'), 'Contains screenshot reference');
+
+  // Clean up
+  fs.unlinkSync(tempHtmlPath);
+  console.log('  ✔ Test 8 passed: Standalone HTML verification report generation');
+}
+
 console.log('\nAll HITL Adaptive Verifier Tests Passed!');

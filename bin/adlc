@@ -81,6 +81,8 @@ function printHelp() {
   log(`  --mode <mode>      Presentation mode: auto, local, remote, or both (default: auto)`);
   log(`  --threshold <sec>  Desk presence idle threshold in seconds (default: 60)`);
   log(`  --verification <f> Verification markdown file (default: manual_verification.md)`);
+  log(`  --html [file]      Generate standalone visual HTML verification report`);
+  log(`  --open             Open generated HTML verification report in default browser`);
   log(`  --interval <sec>   Watch polling interval in seconds (default: 30)`);
   log(`  --once             Run single check cycle and exit`);
   log(`  --test-notify      Send a test notification to all configured channels`);
@@ -105,6 +107,8 @@ function parseArgs() {
     verification: 'manual_verification.md',
     mode: 'auto',
     threshold: 60,
+    html: false,
+    openBrowser: false,
     output: null,
     title: null,
     number: null,
@@ -151,6 +155,14 @@ function parseArgs() {
       parsed.mode = rawArgs[++i].toLowerCase();
     } else if (arg === '--threshold' && rawArgs[i + 1]) {
       parsed.threshold = parseInt(rawArgs[++i], 10);
+    } else if (arg === '--html') {
+      if (rawArgs[i + 1] && !rawArgs[i + 1].startsWith('-')) {
+        parsed.html = rawArgs[++i];
+      } else {
+        parsed.html = true;
+      }
+    } else if (arg === '--open') {
+      parsed.openBrowser = true;
     } else if (arg === '--output' && rawArgs[i + 1]) {
       parsed.output = rawArgs[++i];
     } else if (arg === '--rules') {
@@ -890,6 +902,16 @@ async function verifyCommand(options) {
 
   log(`Dispatch Mode:      ${colors.bold}${mode.toUpperCase()}${colors.reset} (${options.mode === 'auto' ? 'Adaptive' : 'Forced'})\n`);
 
+  const htmlPath = typeof options.html === 'string'
+    ? path.resolve(options.target, options.html)
+    : path.join(options.target, '.agents/verification_report.html');
+
+  if (options.html || mode === 'local' || mode === 'both') {
+    notifier.hitl.generateHtmlReport(evidence, htmlPath);
+    evidence.htmlReportPath = htmlPath;
+    log(`HTML Report:        ${colors.green}${path.relative(options.target, htmlPath)}${colors.reset}`);
+  }
+
   if (options.testNotify) {
     log(`${colors.yellow}Dispatching verification evidence across configured channels...${colors.reset}`);
   }
@@ -898,11 +920,20 @@ async function verifyCommand(options) {
     mode,
     threshold: options.threshold,
     env: process.env,
+    openBrowser: options.openBrowser,
+    htmlReportPath: evidence.htmlReportPath,
+    target: options.target,
   });
 
   log(`${colors.bold}DISPATCH RESULTS:${colors.reset}`);
   if (mode === 'local' || mode === 'both') {
     log(`  macOS Quick Look:  ${results.local ? colors.green + 'LAUNCHED (qlmanage -p)' : colors.dim + 'SKIPPED/NO SCREENSHOTS'}${colors.reset}`);
+    if (evidence.htmlReportPath) {
+      log(`  HTML Visual Report:${colors.green} GENERATED (${path.relative(options.target, evidence.htmlReportPath)})${colors.reset}`);
+    }
+    if (options.openBrowser) {
+      log(`  Default Browser:   ${colors.green}OPENED${colors.reset}`);
+    }
     notifier.sendMacOS(evidence.title, `Checklist: ${evidence.completedCount}/${evidence.totalCount} completed (${evidence.percent}%)`);
   }
   if (mode === 'remote' || mode === 'both') {
