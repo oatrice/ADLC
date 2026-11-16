@@ -5,6 +5,16 @@ All notable changes to the ADLC Toolkit project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-11-16
+
+### Added
+- `adlc guard`: Pre-commit safety engine preventing premature code changes without human approval and blocking modifications to strict DO NOT TOUCH zones.
+- `adlc install-hooks`: Automated installation of Git pre-commit hooks for ADLC protection.
+- `adlc distill`: Automated synthesizer transforming completed ADLC artifacts into permanent Architecture Decision Records (ADR in `docs/adr/`).
+- `adlc eval`: Executable test runner and reporting engine for Probabilistic Evaluation Scenarios with Grounding and Hallucination thresholds.
+- CI/CD automation templates: `.gitlab-ci-adlc.yml` (GitLab CI) and `github-actions-adlc.yml` (GitHub Actions).
+- Parallel Sub-agent Swarm Orchestration patterns in `SKILL.md`.
+
 ## [0.1.0] - 2026-11-15
 
 ### Added

@@ -1,0 +1,49 @@
+# ADLC GitLab CI/CD Pipeline Template
+# Include this in your .gitlab-ci.yml to automate ADLC quality & evaluation gates.
+
+stages:
+  - adlc-validate
+  - adlc-eval
+  - adlc-gate
+
+adlc:validate-artifacts:
+  stage: adlc-validate
+  image: node:20-alpine
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "staging"
+  script:
+    - npx adlc validate
+  allow_failure: false
+
+adlc:probabilistic-eval:
+  stage: adlc-eval
+  image: node:20-alpine
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - npx adlc eval --output eval-report.json
+  artifacts:
+    name: "adlc-eval-report-$CI_COMMIT_REF_SLUG"
+    when: always
+    paths:
+      - eval-report.json
+    reports:
+      junit: eval-report.xml # Optional conversion for GitLab Test Reports
+
+adlc:branch-hierarchy-gate:
+  stage: adlc-gate
+  image: alpine:latest
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - |
+      echo "Checking MR target branch hierarchy..."
+      if [ "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" = "main" ]; then
+        if [[ ! "$CI_MERGE_REQUEST_SOURCE_BRANCH_NAME" =~ ^(staging|release/.*) ]]; then
+          echo "ERROR: Direct PR to main from feature branch is forbidden!"
+          echo "Feature branches must target staging (--base staging)."
+          exit 1
+        fi
+      fi
+      echo "Branch hierarchy valid."
