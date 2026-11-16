@@ -26,3 +26,6 @@ mr_description.md
 .vscode/
 *.swp
 *.swo
+
+# ADLC Worktree Isolation
+.worktrees/
