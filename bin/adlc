@@ -951,6 +951,7 @@ function promptsCommand(promptIndex) {
     '2': '02_spec_and_context_prompt.md',
     '3': '03_plan_prompt.md',
     '4': '04_eval_harness_prompt.md',
+    '5': '05_worktree_subagent_review_prompt.md',
   };
 
   const file = promptMap[promptIndex] || 'README.md';
@@ -958,7 +959,7 @@ function promptsCommand(promptIndex) {
   if (fs.existsSync(filePath)) {
     log(fs.readFileSync(filePath, 'utf8'));
   } else {
-    log(`${colors.red}Prompt not found:${colors.reset} Choose 1, 2, 3, or 4.`);
+    log(`${colors.red}Prompt not found:${colors.reset} Choose 1, 2, 3, 4, or 5.`);
   }
 }
 
