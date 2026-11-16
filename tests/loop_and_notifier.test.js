@@ -43,16 +43,32 @@ console.log('Running ADLC Loop & Notifier Tests...');
 // Test 3: Detect State Transition
 {
   const prevState = {
-    'plan.md': { pending: true },
+    'plan.md': { pending: true, totalTasks: 5, completedTasks: 2 },
   };
   const nextState = {
-    'plan.md': { pending: false, approved: true },
+    'plan.md': { pending: false, approved: true, totalTasks: 5, completedTasks: 5 },
   };
 
   const transitions = notifier.detectTransitions(prevState, nextState);
   assert.strictEqual(transitions.length, 1);
   assert.strictEqual(transitions[0].type, 'GATE_APPROVED');
   console.log('  ✔ Test 3 passed: detectTransitions identifies approval');
+}
+
+// Test 3.1: Detect Checklist Progress
+{
+  const prevState = {
+    'plan.md': { pending: true, totalTasks: 5, completedTasks: 2, exists: true },
+  };
+  const nextState = {
+    'plan.md': { pending: true, totalTasks: 5, completedTasks: 3, exists: true },
+  };
+
+  const transitions = notifier.detectTransitions(prevState, nextState);
+  assert.strictEqual(transitions.length, 1);
+  assert.strictEqual(transitions[0].type, 'TASK_PROGRESS');
+  assert.strictEqual(transitions[0].progress, '3/5');
+  console.log('  ✔ Test 3.1 passed: detectTransitions identifies task progress');
 }
 
 // Test 4: Payload creation for Telegram & Discord

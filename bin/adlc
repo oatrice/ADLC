@@ -718,7 +718,7 @@ async function loopCommand(options) {
   const adlcDir = path.join(options.target, 'adlc');
   const intervalSec = parseInt(options.interval || 30, 10);
 
-  log(`Target Directory:   ${colors.bold}${options.target}${colors.reset}`);
+  log(`Target Directory:   ${colors.bold}${adlcDir}${colors.reset}`);
   log(`Polling Interval:   ${colors.cyan}${intervalSec}s (Zero-Token Mode)${colors.reset}`);
   log(`Channels Active:    macOS: ${process.platform === 'darwin' ? colors.green + 'YES' : colors.dim + 'NO'}${colors.reset}` +
       `, Telegram: ${process.env.TELEGRAM_BOT_TOKEN ? colors.green + 'CONFIGURED' : colors.dim + 'OFF'}${colors.reset}` +
@@ -762,14 +762,27 @@ async function loopCommand(options) {
         continue;
       }
       const content = fs.readFileSync(filePath, 'utf8');
-      const isApproved = /\[[xX]\]\s*(<b>|\*\*)?(Reviewed|Checkpoint 1|Deterministic Suite|Status:\s*Approved)/i.test(content) ||
-                         content.includes(`[x] **${s.reqCheck}`) ||
-                         content.includes(`[x] ${s.reqCheck}`);
+      const totalTasks = (content.match(/\[[ xX]\]/g) || []).length;
+      const completedTasks = (content.match(/\[[xX]\]/g) || []).length;
+
+      let isApproved = false;
+      if (s.file === 'plan.md') {
+        isApproved = /\[[xX]\]\s*(<b>|\*\*)?Checkpoint 1/i.test(content) ||
+                     /Human Approval Gate:\s*\[[xX]\]/i.test(content) ||
+                     /Human Approval Checkpoint:\s*\[[xX]\]/i.test(content);
+      } else {
+        isApproved = content.includes(`[x] **${s.reqCheck}`) ||
+                     content.includes(`[x] ${s.reqCheck}`) ||
+                     /\[[xX]\]\s*(<b>|\*\*)?(Reviewed|Approved by|Deterministic Suite)/i.test(content);
+      }
+
       state[s.file] = {
         exists: true,
         pending: !isApproved,
         approved: isApproved,
         stage: s.stage,
+        totalTasks,
+        completedTasks,
         actionRequired: `Sign off approval gate in adlc/${s.file}`,
       };
     }
