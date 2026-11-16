@@ -8,6 +8,28 @@
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
+const notifier = require('../lib/notifier');
+
+// Zero-dependency .env loader
+function loadEnv(dir) {
+  const envPath = path.join(dir, '.env');
+  if (fs.existsSync(envPath)) {
+    const lines = fs.readFileSync(envPath, 'utf8').split('\n');
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const eq = trimmed.indexOf('=');
+      if (eq > 0) {
+        const key = trimmed.slice(0, eq).trim();
+        let val = trimmed.slice(eq + 1).trim();
+        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+          val = val.slice(1, -1);
+        }
+        if (!process.env[key] && val) process.env[key] = val;
+      }
+    }
+  }
+}
 
 const VERSION = '0.2.0';
 
@@ -46,6 +68,7 @@ function printHelp() {
   log(`  ${colors.green}export-mr${colors.reset}      Export walkthrough and verification into a formatted MR description`);
   log(`  ${colors.green}prompts${colors.reset}        Show or copy ADLC prompt instructions\n`);
   log(`${colors.bold}AUTOMATION & GUARDRAIL COMMANDS:${colors.reset}`);
+  log(`  ${colors.green}loop${colors.reset}           Run autonomous local watcher with macOS/Telegram/Discord notifications`);
   log(`  ${colors.green}guard${colors.reset}          Pre-commit safety check: enforce plan approval & DO NOT TOUCH zones`);
   log(`  ${colors.green}install-hooks${colors.reset}  Install Git pre-commit hook in target repo`);
   log(`  ${colors.green}eval${colors.reset}           Parse & execute evaluation harness scenarios (SDLC + ADLC gates)`);
@@ -54,6 +77,9 @@ function printHelp() {
   log(`  --target <dir>     Target repository directory (defaults to current directory)`);
   log(`  --type <type>      Project type: greenfield or brownfield (default: brownfield)`);
   log(`  --name <name>      Project / Feature name`);
+  log(`  --interval <sec>   Watch polling interval in seconds (default: 30)`);
+  log(`  --once             Run single check cycle and exit`);
+  log(`  --test-notify      Send a test notification to all configured channels`);
   log(`  --title <title>    ADR Title (for distill)`);
   log(`  --number <num>     ADR Number e.g. 0005 (for distill)`);
   log(`  --run <script>     Executable test runner script (for eval)`);
@@ -77,6 +103,9 @@ function parseArgs() {
     title: null,
     number: null,
     run: null,
+    interval: 30,
+    once: false,
+    testNotify: false,
     extra: [],
   };
 
@@ -96,6 +125,12 @@ function parseArgs() {
       parsed.type = rawArgs[++i].toLowerCase();
     } else if (arg === '--name' && rawArgs[i + 1]) {
       parsed.name = rawArgs[++i];
+    } else if (arg === '--interval' && rawArgs[i + 1]) {
+      parsed.interval = parseInt(rawArgs[++i], 10);
+    } else if (arg === '--once') {
+      parsed.once = true;
+    } else if (arg === '--test-notify') {
+      parsed.testNotify = true;
     } else if (arg === '--title' && rawArgs[i + 1]) {
       parsed.title = rawArgs[++i];
     } else if (arg === '--number' && rawArgs[i + 1]) {
@@ -677,6 +712,120 @@ function evalCommand(options) {
   }
 }
 
+async function loopCommand(options) {
+  loadEnv(options.target);
+  printHeader();
+  const adlcDir = path.join(options.target, 'adlc');
+  const intervalSec = parseInt(options.interval || 30, 10);
+
+  log(`Target Directory:   ${colors.bold}${adlcDir}${colors.reset}`);
+  log(`Polling Interval:   ${colors.cyan}${intervalSec}s (Zero-Token Mode)${colors.reset}`);
+  log(`Channels Active:    macOS: ${process.platform === 'darwin' ? colors.green + 'YES' : colors.dim + 'NO'}${colors.reset}` +
+      `, Telegram: ${process.env.TELEGRAM_BOT_TOKEN ? colors.green + 'CONFIGURED' : colors.dim + 'OFF'}${colors.reset}` +
+      `, Discord: ${process.env.DISCORD_WEBHOOK_URL ? colors.green + 'CONFIGURED' : colors.dim + 'OFF'}${colors.reset}\n`);
+
+  if (options.testNotify) {
+    log(`${colors.yellow}Sending test notification across all configured channels...${colors.reset}`);
+    const testEvent = {
+      type: 'GATE_PENDING',
+      stage: 'Stage 3: Execution Plan',
+      file: 'adlc/plan.md',
+      actionRequired: 'Testing ADLC Multi-Channel Notification Dispatcher',
+    };
+    const res = await notifier.dispatchAll(testEvent);
+    log(`  macOS:    ${res.macos ? colors.green + 'DELIVERED' : colors.dim + 'SKIPPED/FAILED'}${colors.reset}`);
+    log(`  Telegram: ${res.telegram ? colors.green + 'DELIVERED' : colors.dim + 'SKIPPED/OFF'}${colors.reset}`);
+    log(`  Discord:  ${res.discord ? colors.green + 'DELIVERED' : colors.dim + 'SKIPPED/OFF'}${colors.reset}\n`);
+    log(`${colors.green}✔ Test notification complete.${colors.reset}\n`);
+    return;
+  }
+
+  if (!fs.existsSync(adlcDir)) {
+    log(`${colors.red}Error:${colors.reset} No adlc/ directory found at ${options.target}`);
+    log(`Run ${colors.bold}adlc init${colors.reset} first.\n`);
+    process.exit(1);
+  }
+
+  function inspectStages() {
+    const state = {};
+    const stages = [
+      { file: 'intent.md', stage: 'Stage 1: Intent', reqCheck: 'Reviewed & Approved by Human Lead' },
+      { file: 'spec.md', stage: 'Stage 2: Specification', reqCheck: 'Reviewed & Approved by System Architect' },
+      { file: 'plan.md', stage: 'Stage 3: Execution Plan', reqCheck: 'Checkpoint 1' },
+      { file: 'eval_harness.md', stage: 'Stage 4: Evaluation Harness', reqCheck: 'Deterministic Suite:' },
+    ];
+
+    for (const s of stages) {
+      const filePath = path.join(adlcDir, s.file);
+      if (!fs.existsSync(filePath)) {
+        state[s.file] = { exists: false, pending: false, approved: false, stage: s.stage };
+        continue;
+      }
+      const content = fs.readFileSync(filePath, 'utf8');
+      const totalTasks = (content.match(/\[[ xX]\]/g) || []).length;
+      const completedTasks = (content.match(/\[[xX]\]/g) || []).length;
+
+      let isApproved = false;
+      if (s.file === 'plan.md') {
+        isApproved = /\[[xX]\]\s*(<b>|\*\*)?Checkpoint 1/i.test(content) ||
+                     /Human Approval Gate:\s*\[[xX]\]/i.test(content) ||
+                     /Human Approval Checkpoint:\s*\[[xX]\]/i.test(content);
+      } else {
+        isApproved = content.includes(`[x] **${s.reqCheck}`) ||
+                     content.includes(`[x] ${s.reqCheck}`) ||
+                     /\[[xX]\]\s*(<b>|\*\*)?(Reviewed|Approved by|Deterministic Suite)/i.test(content);
+      }
+
+      state[s.file] = {
+        exists: true,
+        pending: !isApproved,
+        approved: isApproved,
+        stage: s.stage,
+        totalTasks,
+        completedTasks,
+        actionRequired: `Sign off approval gate in adlc/${s.file}`,
+      };
+    }
+    return state;
+  }
+
+  let prevState = inspectStages();
+  log(`${colors.dim}Heartbeat active. Press Ctrl+C to stop.${colors.reset}\n`);
+
+  async function tick() {
+    const currState = inspectStages();
+    const transitions = notifier.detectTransitions(prevState, currState);
+
+    const now = new Date().toLocaleTimeString();
+    if (transitions.length > 0) {
+      log('');
+      for (const t of transitions) {
+        log(`[${colors.dim}${now}${colors.reset}] ${colors.bold}${colors.yellow}EVENT:${colors.reset} ${t.type} -> ${t.stage}`);
+        const res = await notifier.dispatchAll(t);
+        log(`          Dispatched: macOS=${res.macos ? 'ok' : '-'}, Telegram=${res.telegram ? 'ok' : '-'}, Discord=${res.discord ? 'ok' : '-'}`);
+      }
+    } else {
+      process.stdout.write(`\r[${colors.dim}${now}${colors.reset}] Heartbeat tick: zero-token check complete (no state changes)`);
+    }
+
+    prevState = currState;
+  }
+
+  await tick();
+  if (options.once) {
+    log(`\n\n${colors.green}✔ Single check complete (--once).${colors.reset}\n`);
+    return;
+  }
+
+  const timer = setInterval(tick, intervalSec * 1000);
+
+  process.on('SIGINT', () => {
+    clearInterval(timer);
+    log(`\n\n${colors.yellow}ADLC Watcher stopped.${colors.reset}\n`);
+    process.exit(0);
+  });
+}
+
 function promptsCommand(promptIndex) {
   const promptsDir = getPromptsDir();
   const promptMap = {
@@ -719,6 +868,9 @@ switch (options.command) {
     break;
   case 'eval':
     evalCommand(options);
+    break;
+  case 'loop':
+    loopCommand(options);
     break;
   case 'export-mr':
     exportMrCommand(options);
