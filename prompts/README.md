@@ -13,6 +13,7 @@ $$\text{intent.md} \longrightarrow \text{spec.md} \ \& \ \text{context\_layer.md
 | [`02_spec_and_context_prompt.md`](./02_spec_and_context_prompt.md) | **Stage 2: Specification** | ออกแบบสถาปัตยกรรม, ขอบเขต SDLC vs ADLC, และคลัง Tools | `adlc/spec.md`, `adlc/context_layer.md` |
 | [`03_plan_prompt.md`](./03_plan_prompt.md) | **Stage 3: Plan** | วางแผนงานละเอียดยิบ พร้อมจุดหยุดรออนุมัติ (Gatekeeper) | `adlc/plan.md` |
 | [`04_eval_harness_prompt.md`](./04_eval_harness_prompt.md) | **Stage 4: Evaluation** | สร้างชุดทดสอบ 2 ชั้น (Deterministic + Probabilistic) | `adlc/eval_harness.md` |
+| [`05_worktree_subagent_review_prompt.md`](./05_worktree_subagent_review_prompt.md) | **Stage 3.5: Worktree & Review** | สร้าง Isolated Worktree และส่ง Sub-Agent มารีวิวแผนงาน | `.worktrees/*/adlc/review.md` |
 
 ---
 
