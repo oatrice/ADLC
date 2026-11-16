@@ -69,6 +69,7 @@ function printHelp() {
   log(`  ${colors.green}prompts${colors.reset}        Show or copy ADLC prompt instructions\n`);
   log(`${colors.bold}AUTOMATION & GUARDRAIL COMMANDS:${colors.reset}`);
   log(`  ${colors.green}loop${colors.reset}           Run autonomous local watcher with macOS/Telegram/Discord notifications`);
+  log(`  ${colors.green}verify${colors.reset}         Adaptive HITL verification evidence dispatch (Quick Look / Telegram / Discord)`);
   log(`  ${colors.green}guard${colors.reset}          Pre-commit safety check: enforce plan approval & DO NOT TOUCH zones`);
   log(`  ${colors.green}install-hooks${colors.reset}  Install Git pre-commit hook in target repo`);
   log(`  ${colors.green}eval${colors.reset}           Parse & execute evaluation harness scenarios (SDLC + ADLC gates)`);
@@ -77,6 +78,9 @@ function printHelp() {
   log(`  --target <dir>     Target repository directory (defaults to current directory)`);
   log(`  --type <type>      Project type: greenfield or brownfield (default: brownfield)`);
   log(`  --name <name>      Project / Feature name`);
+  log(`  --mode <mode>      Presentation mode: auto, local, remote, or both (default: auto)`);
+  log(`  --threshold <sec>  Desk presence idle threshold in seconds (default: 60)`);
+  log(`  --verification <f> Verification markdown file (default: manual_verification.md)`);
   log(`  --interval <sec>   Watch polling interval in seconds (default: 30)`);
   log(`  --once             Run single check cycle and exit`);
   log(`  --test-notify      Send a test notification to all configured channels`);
@@ -99,6 +103,8 @@ function parseArgs() {
     rules: false,
     walkthrough: 'walkthrough.md',
     verification: 'manual_verification.md',
+    mode: 'auto',
+    threshold: 60,
     output: null,
     title: null,
     number: null,
@@ -141,6 +147,10 @@ function parseArgs() {
       parsed.walkthrough = rawArgs[++i];
     } else if (arg === '--verification' && rawArgs[i + 1]) {
       parsed.verification = rawArgs[++i];
+    } else if (arg === '--mode' && rawArgs[i + 1]) {
+      parsed.mode = rawArgs[++i].toLowerCase();
+    } else if (arg === '--threshold' && rawArgs[i + 1]) {
+      parsed.threshold = parseInt(rawArgs[++i], 10);
     } else if (arg === '--output' && rawArgs[i + 1]) {
       parsed.output = rawArgs[++i];
     } else if (arg === '--rules') {
@@ -803,6 +813,15 @@ async function loopCommand(options) {
         log(`[${colors.dim}${now}${colors.reset}] ${colors.bold}${colors.yellow}EVENT:${colors.reset} ${t.type} -> ${t.stage}`);
         const res = await notifier.dispatchAll(t);
         log(`          Dispatched: macOS=${res.macos ? 'ok' : '-'}, Telegram=${res.telegram ? 'ok' : '-'}, Discord=${res.discord ? 'ok' : '-'}`);
+
+        // Adaptive HITL Verification dispatch if manual_verification.md exists
+        const verifPath = path.join(options.target, options.verification || 'manual_verification.md');
+        if (t.type === 'GATE_PENDING' && fs.existsSync(verifPath)) {
+          const evidence = notifier.hitl.extractEvidence(verifPath);
+          evidence.stage = t.stage;
+          const hitlRes = await notifier.hitl.dispatchVerificationEvidence(evidence, { env: process.env });
+          log(`          HITL Evidence (${hitlRes.mode}): local=${hitlRes.local ? 'ok' : '-'}, tg=${hitlRes.telegram ? 'ok' : '-'}, dc=${hitlRes.discord ? 'ok' : '-'}`);
+        }
       }
     } else {
       process.stdout.write(`\r[${colors.dim}${now}${colors.reset}] Heartbeat tick: zero-token check complete (no state changes)`);
@@ -824,6 +843,74 @@ async function loopCommand(options) {
     log(`\n\n${colors.yellow}ADLC Watcher stopped.${colors.reset}\n`);
     process.exit(0);
   });
+}
+
+async function verifyCommand(options) {
+  loadEnv(options.target);
+  printHeader();
+
+  const verifPath = path.isAbsolute(options.verification)
+    ? options.verification
+    : path.resolve(options.target, options.verification);
+
+  let targetFile = verifPath;
+  if (!fs.existsSync(targetFile)) {
+    const evalHarness = path.join(options.target, 'adlc/eval_harness.md');
+    if (fs.existsSync(evalHarness)) {
+      targetFile = evalHarness;
+    } else {
+      log(`${colors.red}Error:${colors.reset} Verification file not found at ${verifPath} or adlc/eval_harness.md`);
+      log(`Create ${colors.bold}manual_verification.md${colors.reset} or run with --verification <file>.\n`);
+      process.exit(1);
+    }
+  }
+
+  log(`Extracting Verification Evidence: ${colors.bold}${targetFile}${colors.reset}\n`);
+  const evidence = notifier.hitl.extractEvidence(targetFile);
+
+  const idle = notifier.hitl.getUserIdleTime();
+  const present = notifier.hitl.isUserPresent(options.threshold, { idleSeconds: idle });
+  const idleText = idle !== null ? `${idle}s idle` : 'unknown idle';
+  const presenceText = present
+    ? `${colors.green}ACTIVE AT DESK${colors.reset} (${idleText} < ${options.threshold}s)`
+    : `${colors.yellow}AWAY FROM DESK${colors.reset} (${idleText} >= ${options.threshold}s)`;
+
+  log(`Presence Status:    ${presenceText}`);
+  log(`Evidence Title:     ${colors.bold}${evidence.title}${colors.reset}`);
+  log(`Checklist Progress: ${colors.cyan}${evidence.completedCount}/${evidence.totalCount} (${evidence.percent}%)${colors.reset}`);
+  log(`Visual Screenshots: ${evidence.screenshots.length > 0 ? colors.green + evidence.screenshots.length + ' found' : colors.dim + 'none'}${colors.reset}`);
+
+  if (evidence.screenshots.length > 0) {
+    evidence.screenshots.forEach((s) => log(`  🖼  ${colors.dim}${s}${colors.reset}`));
+  }
+
+  const mode = options.mode === 'auto'
+    ? (present ? 'local' : 'remote')
+    : options.mode;
+
+  log(`Dispatch Mode:      ${colors.bold}${mode.toUpperCase()}${colors.reset} (${options.mode === 'auto' ? 'Adaptive' : 'Forced'})\n`);
+
+  if (options.testNotify) {
+    log(`${colors.yellow}Dispatching verification evidence across configured channels...${colors.reset}`);
+  }
+
+  const results = await notifier.hitl.dispatchVerificationEvidence(evidence, {
+    mode,
+    threshold: options.threshold,
+    env: process.env,
+  });
+
+  log(`${colors.bold}DISPATCH RESULTS:${colors.reset}`);
+  if (mode === 'local' || mode === 'both') {
+    log(`  macOS Quick Look:  ${results.local ? colors.green + 'LAUNCHED (qlmanage -p)' : colors.dim + 'SKIPPED/NO SCREENSHOTS'}${colors.reset}`);
+    notifier.sendMacOS(evidence.title, `Checklist: ${evidence.completedCount}/${evidence.totalCount} completed (${evidence.percent}%)`);
+  }
+  if (mode === 'remote' || mode === 'both') {
+    log(`  Telegram Photo:    ${results.telegram ? colors.green + 'DELIVERED (/sendPhoto)' : colors.dim + 'SKIPPED/OFF'}${colors.reset}`);
+    log(`  Discord Webhook:   ${results.discord ? colors.green + 'DELIVERED (Attachment)' : colors.dim + 'SKIPPED/OFF'}${colors.reset}`);
+  }
+
+  log(`\n${colors.green}✔ Verification presentation complete.${colors.reset}\n`);
 }
 
 function promptsCommand(promptIndex) {
@@ -871,6 +958,10 @@ switch (options.command) {
     break;
   case 'loop':
     loopCommand(options);
+    break;
+  case 'verify':
+  case 'hitl':
+    verifyCommand(options);
     break;
   case 'export-mr':
     exportMrCommand(options);

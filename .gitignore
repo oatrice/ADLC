@@ -14,6 +14,7 @@ yarn-debug.log*
 yarn-error.log*
 
 # Ephemeral Agent Artifacts (scratch memory)
+.agents/
 walkthrough.md
 manual_verification.md
 mr_description.md

@@ -7,7 +7,7 @@
     "adlc": "./bin/adlc"
   },
   "scripts": {
-    "test": "node tests/loop_and_notifier.test.js"
+    "test": "node tests/loop_and_notifier.test.js && node tests/hitl_adaptive_verifier.test.js"
   },
   "keywords": [
     "adlc",
