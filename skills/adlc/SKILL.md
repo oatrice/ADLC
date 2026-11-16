@@ -1,6 +1,6 @@
 ---
 name: adlc
-description: "Agentic Development Life Cycle (ADLC) orchestrator: Markdown-driven workflow (intent -> spec -> plan -> eval) with deterministic/probabilistic gates, pre-commit guards, automated ADR distillation, and parallel sub-agent orchestration."
+description: "Agentic Development Life Cycle (ADLC) orchestrator: Markdown-driven workflow (intent -> spec -> plan -> eval) with deterministic/probabilistic gates, pre-commit guards, zero-token autonomous loop watcher, multi-channel HITL notifications (macOS, Telegram, Discord), and automated ADR distillation."
 risk: unknown
 source: user
 date_added: "2026-11-15"
@@ -8,7 +8,7 @@ date_added: "2026-11-15"
 
 # Agentic Development Life Cycle (ADLC) Skill (v0.2.0)
 
-This skill guides AI agents through the **Markdown-driven ADLC lifecycle** and automates quality, safety, and artifact lifecycle management:
+This skill guides AI agents through the **Markdown-driven ADLC lifecycle** and automates quality, safety, autonomous monitoring, and artifact lifecycle management:
 
 $$\text{adlc/intent.md} \longrightarrow \text{adlc/spec.md} \ \& \ \text{context\_layer.md} \longrightarrow \text{adlc/plan.md} \longrightarrow \text{adlc/eval\_harness.md}$$
 
@@ -53,6 +53,22 @@ $$\text{adlc/intent.md} \longrightarrow \text{adlc/spec.md} \ \& \ \text{context
    - Measure Context Grounding ($\ge 90\%$) and Hallucination Rate ($0\%$).
    - Enforce Token Economics & Latency (p95 threshold).
 3. **Automated Evaluation Runner:** Execute `adlc eval --output eval-report.json` to verify passing score for CI/CD.
+
+---
+
+## Autonomous Watcher & Multi-Channel HITL Notifications (`adlc loop`)
+
+To avoid polling or terminal-gluing during long-running tasks:
+1. **Zero-Token Heartbeat:** Run `adlc loop [--interval <sec>]` (default: 30s) in a separate terminal or background daemon. It monitors artifact state changes using zero LLM tokens.
+2. **Multi-Channel Alerts:** Automatically fires native macOS alerts (`osascript` + sound chime) and dispatches webhooks to Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) or Discord (`DISCORD_WEBHOOK_URL`) configured via `.env`.
+3. **Transition Events Detected:**
+   - `GATE_PENDING`: Notifies when human approval is required on Stage 1, Stage 3, or Stage 4.
+   - `GATE_APPROVED`: Notifies immediately when human lead signs off `[x] Checkpoint`.
+   - `TASK_PROGRESS`: Tracks individual checklist progression (e.g., `3/5 tasks completed, 60%`).
+4. **Agent Usage Guidelines:**
+   - Test channels: `adlc loop --test-notify`
+   - Single-pass state check: `adlc loop --once`
+   - When pausing at Stage 3 (`plan.md`), remind the user: *"You can run `adlc loop` to receive a desktop/Telegram notification when next steps are needed."*
 
 ---
 
