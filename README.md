@@ -153,6 +153,45 @@ adlc export-mr --output mr_description.md
 glab mr create --target-branch staging --description "$(cat mr_description.md)"
 ```
 
+### 8. แยก Workspace สำหรับงานขนาน (Git Worktree Isolation)
+เมื่อต้องรัน Agent หลายตัวพร้อมกัน (หรือรีวิวงานขนานกับงานหลัก) ให้แยกแต่ละ pipeline ไปอยู่ใน worktree ของตัวเอง เพื่อไม่ให้ branch, ไฟล์ `adlc/` และ index ปนกัน:
+
+```bash
+# ดู worktree ที่มีอยู่ พร้อมสถานะเอกสาร ADLC ของแต่ละตัว
+adlc worktree list
+
+# สร้าง worktree ใหม่จาก staging (ค่าเริ่มต้น) ไปที่ .worktrees/<branch>
+adlc worktree create feat/9-worktree --base staging
+
+# ระบุตำแหน่งเอง หรือเขียนทับของเดิม
+adlc worktree create feat/9-worktree --dir ".worktrees/task-9" --force
+
+# ลบ worktree ที่ไม่ใช้แล้ว (ตามชื่อ branch หรือ path)
+adlc worktree clean feat/9-worktree
+
+# ลบ worktree ลูกทั้งหมดในครั้งเดียว (ไม่แตะ worktree หลัก)
+adlc worktree clean --all
+```
+
+- `adlc worktree create` จะเพิ่ม `.worktrees/` ลง `.gitignore` ให้อัตโนมัติ
+- `adlc worktree list` แสดงว่าแต่ละ worktree มี `spec.md`, `plan.md`, `review.md` และผ่านการรีวิวหรือยัง
+- หลังสร้างเสร็จ ให้ `cd` เข้า worktree นั้นแล้วรัน `adlc init` เพื่อเริ่มลูป ADLC แยกอิสระ
+- Worktree หลัก (repo root) จะไม่ถูกสลับ branch — งานที่ค้างอยู่จึงไม่ปนกัน
+
+### 9. รีวิวเอกสารด้วย Sub-agent อิสระ (adlc-doc-reviewer)
+`skills/adlc-doc-reviewer/SKILL.md` คือ skill สำหรับ Agent รีวิวแบบ **Adversarial System Architect** ที่มี context ใหม่ ไม่ใช่ Agent ตัวที่เขียนแผนเอง:
+
+```bash
+# ติดตั้ง skill เข้า Antigravity CLI
+cp -R skills/adlc-doc-reviewer ~/.gemini/antigravity-cli/skills/
+```
+
+- ใช้ที่ **Stage 3 Checkpoint 1** (ก่อนมนุษย์อนุมัติ `plan.md`) โดยเฉพาะงาน brownfield หรือ Greenfield ที่ซับซ้อน
+- ชี้เป้า worktree ที่ต้องการตรวจด้วย `--target .worktrees/<branch>/` หรือ `--worktree <path>`
+- ผลลัพธ์เขียนที่ `adlc/review.md` ใน worktree นั้น และติ๊ก `- [x] **Reviewed by AI Architect**` ใน `plan.md` เมื่อผ่าน
+- ถ้าไม่ผ่าน จะคืนสถานะ `REVISION_REQUIRED` และไม่แตะโค้ด implementation
+- Prompt สำเร็จรูปสำหรับเรียกใช้อยู่ใน [`prompts/05_worktree_subagent_review_prompt.md`](./prompts/05_worktree_subagent_review_prompt.md)
+
 ---
 
 ## 📂 กรณีศึกษาจริง (Case Studies)
@@ -178,6 +217,7 @@ glab mr create --target-branch staging --description "$(cat mr_description.md)"
 - **Windsurf IDE:** คัดลอก [`rules/.windsurfrules`](./rules/.windsurfrules) ไปไว้ที่ Root
 - **Universal Agents:** ไฟล์ [`rules/AGENTS.md`](./rules/AGENTS.md) ครอบคลุมทั้ง TDD, กฎการแตก Branch เข้า `staging`, และ Fast Webhook Pattern
 - **Antigravity Skill:** ติดตั้ง [`skills/adlc/SKILL.md`](./skills/adlc/SKILL.md) เพื่อให้ Agent ใน Antigravity ดำเนินการตามลูป ADLC โดยอัตโนมัติ
+- **Sub-agent Reviewer Skill:** ติดตั้ง [`skills/adlc-doc-reviewer/SKILL.md`](./skills/adlc-doc-reviewer/SKILL.md) เพื่อให้ Agent รีวิวเอกสารแบบ adversarial ใน worktree แยก ก่อนมนุษย์อนุมัติแผน
 
 ---
 

@@ -5,6 +5,14 @@ All notable changes to the ADLC Toolkit project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `adlc worktree`: isolated Git worktree manager (`list` | `create` | `clean`) so parallel agent pipelines do not share branches, `adlc/` artifacts, or the Git index. Registers `.worktrees/` in `.gitignore` automatically and reports per-worktree document status (`spec.md`, `plan.md`, `review.md`).
+- `skills/adlc-doc-reviewer/SKILL.md`: adversarial system-architect sub-agent skill that audits `intent.md`, `spec.md`, and `plan.md` in an isolated worktree, writes `adlc/review.md`, and ticks `- [x] **Reviewed by AI Architect**` only when the plan passes.
+- `prompts/05_worktree_subagent_review_prompt.md`: ready-to-use dispatch prompt for the reviewer sub-agent.
+- `tests/worktree.test.js`: coverage for worktree listing/parsing, create/cleanup, and review-gate verification.
+
 ## [0.2.0] - 2026-11-16
 
 ### Added
