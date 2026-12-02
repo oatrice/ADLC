@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 const notifier = require('../lib/notifier');
+const worktree = require('../lib/worktree');
 
 // Zero-dependency .env loader
 function loadEnv(dir) {
@@ -70,6 +71,7 @@ function printHelp() {
   log(`${colors.bold}AUTOMATION & GUARDRAIL COMMANDS:${colors.reset}`);
   log(`  ${colors.green}loop${colors.reset}           Run autonomous local watcher with macOS/Telegram/Discord notifications`);
   log(`  ${colors.green}verify${colors.reset}         Adaptive HITL verification evidence dispatch (Quick Look / Telegram / Discord)`);
+  log(`  ${colors.green}worktree${colors.reset}       Manage isolated Git worktrees for parallel agent pipelines (list|create|clean)`);
   log(`  ${colors.green}guard${colors.reset}          Pre-commit safety check: enforce plan approval & DO NOT TOUCH zones`);
   log(`  ${colors.green}install-hooks${colors.reset}  Install Git pre-commit hook in target repo`);
   log(`  ${colors.green}eval${colors.reset}           Parse & execute evaluation harness scenarios (SDLC + ADLC gates)`);
@@ -90,6 +92,10 @@ function printHelp() {
   log(`  --number <num>     ADR Number e.g. 0005 (for distill)`);
   log(`  --run <script>     Executable test runner script (for eval)`);
   log(`  --output <file>    Output destination file`);
+  log(`  --base <branch>    Base branch for worktree create (default: staging)`);
+  log(`  --dir <dir>        Custom directory path for worktree`);
+  log(`  --all              Clean all secondary worktrees (for worktree clean)`);
+  log(`  --force            Force worktree creation or removal`);
   log(`  --rules            Also install AGENTS.md, CLAUDE.md, and .cursorrules`);
   log(`  --help, -h         Show this help message`);
   log(`  --version, -v      Show version number\n`);
@@ -113,6 +119,10 @@ function parseArgs() {
     title: null,
     number: null,
     run: null,
+    base: 'staging',
+    dir: null,
+    all: false,
+    force: false,
     interval: 30,
     once: false,
     testNotify: false,
@@ -167,6 +177,14 @@ function parseArgs() {
       parsed.output = rawArgs[++i];
     } else if (arg === '--rules') {
       parsed.rules = true;
+    } else if (arg === '--base' && rawArgs[i + 1]) {
+      parsed.base = rawArgs[++i];
+    } else if (arg === '--dir' && rawArgs[i + 1]) {
+      parsed.dir = rawArgs[++i];
+    } else if (arg === '--all') {
+      parsed.all = true;
+    } else if (arg === '--force') {
+      parsed.force = true;
     } else if (!arg.startsWith('-')) {
       positional.push(arg);
     }
@@ -963,6 +981,89 @@ function promptsCommand(promptIndex) {
   }
 }
 
+function worktreeCommand(options) {
+  printHeader();
+  const sub = options.extra[0] || 'list';
+  const repoDir = options.target;
+
+  if (sub === 'list') {
+    try {
+      const list = worktree.listWorktrees(repoDir);
+      log(`${colors.bold}ACTIVE GIT WORKTREES (${list.length}):${colors.reset}\n`);
+      for (const wt of list) {
+        const tag = wt.isMain
+          ? `${colors.cyan}[MAIN ROOT]${colors.reset}`
+          : `${colors.green}[WORKTREE]${colors.reset}`;
+        const branchStr = wt.shortBranch
+          ? `${colors.bold}${wt.shortBranch}${colors.reset}`
+          : `${colors.yellow}(detached)${colors.reset}`;
+        const relPath = path.relative(repoDir, wt.path) || '.';
+        log(`  ${tag} ${branchStr} -> ${colors.dim}${relPath}${colors.reset}`);
+        if (wt.isLocked) log(`     ${colors.yellow}Locked: ${wt.lockReason || 'yes'}${colors.reset}`);
+        if (wt.isPrunable) log(`     ${colors.red}Prunable: ${wt.pruneReason || 'yes'}${colors.reset}`);
+
+        if (!wt.isMain) {
+          const audit = worktree.verifyWorktreePlan(wt.path);
+          const specTag = audit.hasSpec ? `${colors.green}spec✔${colors.reset}` : `${colors.dim}spec✘${colors.reset}`;
+          const planTag = audit.hasPlan ? `${colors.green}plan✔${colors.reset}` : `${colors.dim}plan✘${colors.reset}`;
+          const reviewTag = audit.isArchitectApproved
+            ? `${colors.green}AI Architect Approved✔${colors.reset}`
+            : audit.hasReview
+            ? `${colors.yellow}Review In Progress${colors.reset}`
+            : `${colors.dim}Unreviewed${colors.reset}`;
+          log(`     ADLC Status: [${specTag}] [${planTag}] [${reviewTag}]`);
+        }
+      }
+      log('');
+    } catch (err) {
+      log(`${colors.red}Error listing worktrees:${colors.reset} ${err.message}`);
+    }
+  } else if (sub === 'create') {
+    const branchName = options.extra[1];
+    if (!branchName) {
+      log(`${colors.red}Usage:${colors.reset} adlc worktree create <branch-name> [--base <base-branch>] [--dir <path>]`);
+      return;
+    }
+    try {
+      const res = worktree.createWorktree(repoDir, branchName, {
+        baseBranch: options.base || 'staging',
+        worktreeDir: options.dir ? path.resolve(repoDir, options.dir) : undefined,
+        force: options.force,
+      });
+      log(`${colors.green}✔ Worktree successfully created:${colors.reset}`);
+      log(`  Branch:    ${colors.bold}${res.branch}${colors.reset}`);
+      log(`  Base:      ${colors.dim}${res.baseBranch}${colors.reset}`);
+      log(`  Directory: ${colors.bold}${res.worktreeDir}${colors.reset}`);
+      log(`\n${colors.dim}Next step: cd "${res.worktreeDir}" && adlc init${colors.reset}\n`);
+    } catch (err) {
+      log(`${colors.red}Failed to create worktree:${colors.reset} ${err.message}`);
+    }
+  } else if (sub === 'clean' || sub === 'remove') {
+    const target = options.extra[1];
+    if (!target && !options.all) {
+      log(`${colors.red}Usage:${colors.reset} adlc worktree clean <branch-or-path> [--force] OR adlc worktree clean --all`);
+      return;
+    }
+    try {
+      if (options.all) {
+        const res = worktree.cleanWorktrees(repoDir, { force: options.force });
+        log(`${colors.green}✔ Cleaned ${res.removed.length} secondary worktree(s).${colors.reset}`);
+        for (const p of res.removed) {
+          log(`  Removed: ${colors.dim}${p}${colors.reset}`);
+        }
+      } else {
+        const res = worktree.removeWorktree(repoDir, target, { force: options.force });
+        log(`${colors.green}✔ Worktree removed:${colors.reset} ${res.removedPath}`);
+      }
+    } catch (err) {
+      log(`${colors.red}Failed to clean worktree:${colors.reset} ${err.message}`);
+    }
+  } else {
+    log(`${colors.red}Unknown worktree command:${colors.reset} ${sub}`);
+    log(`Available subcommands: list, create, clean`);
+  }
+}
+
 // Main execution entry point
 const options = parseArgs();
 
@@ -994,6 +1095,9 @@ switch (options.command) {
   case 'verify':
   case 'hitl':
     verifyCommand(options);
+    break;
+  case 'worktree':
+    worktreeCommand(options);
     break;
   case 'export-mr':
     exportMrCommand(options);

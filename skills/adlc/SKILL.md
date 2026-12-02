@@ -93,9 +93,20 @@ When coordinating complex features, orchestrate parallel sub-agents according to
 ```
 
 1. **Architect Sub-agent:** Owns `adlc/spec.md` and `context_layer.md`.
-2. **TDD Red Sub-agent:** Writes unit tests according to spec; confirms failure.
-3. **Core Dev Sub-agent:** Implements deterministic code to pass tests.
-4. **QA & Eval Sub-agent:** Executes `adlc eval` across all 10 probabilistic scenarios.
+2. **Reviewer Sub-agent (`adlc-doc-reviewer`):** Adversarial critique of `plan.md` in `.worktrees/<branch>/adlc/review.md`.
+3. **TDD Red Sub-agent:** Writes unit tests according to spec; confirms failure.
+4. **Core Dev Sub-agent:** Implements deterministic code to pass tests.
+5. **QA & Eval Sub-agent:** Executes `adlc eval` across all 10 probabilistic scenarios.
+
+---
+
+## Git Worktree Isolation (`adlc worktree`)
+
+To safely isolate concurrent tasks and sub-agent pipelines without dirty tree collisions:
+- Create isolated workspace: `adlc worktree create feat/my-task --base staging`
+- Inspect all worktrees and ADLC artifact states: `adlc worktree list`
+- Clean finished worktrees: `adlc worktree clean feat/my-task` or `adlc worktree clean --all`
+- All worktrees reside under `.worktrees/` which is automatically added to `.gitignore`.
 
 ---
 

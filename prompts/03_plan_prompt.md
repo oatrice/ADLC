@@ -10,7 +10,9 @@
 1. **Step-by-Step Tasks:** ลำดับขั้นตอนการสร้าง/แก้ไขไฟล์ พร้อมระบุชื่อไฟล์ที่จะกระทบทั้งหมด (เรียงตามลำดับ TDD Red -> SDLC Core Green -> ADLC AI Integration -> Polish)
 2. **Risk & Impact Analysis:** วิเคราะห์ความเสี่ยงและผลกระทบต่อระบบเดิม (Breaking Changes) รวมถึงแผนการ Rollback (Feature Flag หรือ Git Revert) หากเกิดข้อผิดพลาด
 3. **Parallel Sub-agent Allocation:** แบ่งงานส่วนที่สามารถรันคู่ขนานกันได้ (เช่น ส่วนเขียนโค้ดคำนวณ, ส่วนเขียน Unit Test, ส่วนสร้างชุดประเมินผล Eval)
-4. **Human-in-the-loop Checkpoints:** ระบุจุดสำคัญที่ Agent ต้องหยุดรอให้มนุษย์ตรวจสอบหลักฐาน (Evidence) ก่อนไปต่อ โดยเฉพาะจุดก่อนเริ่มเขียนโค้ด
+4. **Human-in-the-loop & Review Checkpoints:** ระบุจุดสำคัญที่ต้องหยุดรอ:
+   - `- [ ] **Reviewed by AI Architect**` (สำหรับ Sub-Agent ผ่าน `adlc-doc-reviewer` ตรวจสอบ Adversarial)
+   - `- [ ] **Checkpoint 1 (Human Lead Approval)**` (สำหรับมนุษย์ Sign-off ก่อนเริ่มเขียนโค้ด)
 5. **Artifact Lifecycle Notice:** ระบุว่าผลลัพธ์การทดสอบของแผนนี้จะถูกสกัดไปเป็น Walkthrough ใน Merge Request Description ตามมาตรฐาน Ephemeral Artifacts
 
 จงบันทึกผลลงในไฟล์ `adlc/plan.md` และอย่าเพิ่งแก้ไขโค้ดจนกว่าจะได้รับคำสั่งยืนยัน
