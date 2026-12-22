@@ -10,6 +10,7 @@ const path = require('path');
 const { execSync } = require('child_process');
 const notifier = require('../lib/notifier');
 const worktree = require('../lib/worktree');
+const verifier = require('../lib/verify');
 
 // Zero-dependency .env loader
 function loadEnv(dir) {
@@ -71,6 +72,7 @@ function printHelp() {
   log(`${colors.bold}AUTOMATION & GUARDRAIL COMMANDS:${colors.reset}`);
   log(`  ${colors.green}loop${colors.reset}           Run autonomous local watcher with macOS/Telegram/Discord notifications`);
   log(`  ${colors.green}verify${colors.reset}         Adaptive HITL verification evidence dispatch (Quick Look / Telegram / Discord)`);
+  log(`  ${colors.green}done-check${colors.reset}     Check an agent's done claim against repo state (diff, tests, pipeline, base)`);
   log(`  ${colors.green}worktree${colors.reset}       Manage isolated Git worktrees for parallel agent pipelines (list|create|clean)`);
   log(`  ${colors.green}guard${colors.reset}          Pre-commit safety check: enforce plan approval & DO NOT TOUCH zones`);
   log(`  ${colors.green}install-hooks${colors.reset}  Install Git pre-commit hook in target repo`);
@@ -126,6 +128,18 @@ function parseArgs() {
     interval: 30,
     once: false,
     testNotify: false,
+    issue: null,
+    mr: null,
+    files: [],
+    tests: [],
+    fullSuite: false,
+    uncommitted: false,
+    json: null,
+    config: null,
+    comment: false,
+    skipTests: false,
+    skipPipeline: false,
+    baseProvided: false,
     extra: [],
   };
 
@@ -179,6 +193,29 @@ function parseArgs() {
       parsed.rules = true;
     } else if (arg === '--base' && rawArgs[i + 1]) {
       parsed.base = rawArgs[++i];
+      parsed.baseProvided = true;
+    } else if (arg === '--issue' && rawArgs[i + 1]) {
+      parsed.issue = rawArgs[++i];
+    } else if (arg === '--mr' && rawArgs[i + 1]) {
+      parsed.mr = rawArgs[++i];
+    } else if (arg === '--files' && rawArgs[i + 1]) {
+      parsed.files = parsed.files.concat(rawArgs[++i].split(',').map((s) => s.trim()).filter(Boolean));
+    } else if (arg === '--tests' && rawArgs[i + 1]) {
+      parsed.tests.push(rawArgs[++i]);
+    } else if (arg === '--full-suite') {
+      parsed.fullSuite = true;
+    } else if (arg === '--uncommitted') {
+      parsed.uncommitted = true;
+    } else if (arg === '--json' && rawArgs[i + 1]) {
+      parsed.json = rawArgs[++i];
+    } else if (arg === '--config' && rawArgs[i + 1]) {
+      parsed.config = rawArgs[++i];
+    } else if (arg === '--comment') {
+      parsed.comment = true;
+    } else if (arg === '--skip-tests') {
+      parsed.skipTests = true;
+    } else if (arg === '--skip-pipeline') {
+      parsed.skipPipeline = true;
     } else if (arg === '--dir' && rawArgs[i + 1]) {
       parsed.dir = rawArgs[++i];
     } else if (arg === '--all') {
@@ -962,6 +999,52 @@ async function verifyCommand(options) {
   log(`\n${colors.green}✔ Verification presentation complete.${colors.reset}\n`);
 }
 
+async function doneCheckCommand(options) {
+  printHeader();
+  try {
+    const res = await verifier.runVerify({
+      cwd: options.target,
+      issue: options.issue,
+      mr: options.mr,
+      base: options.baseProvided ? options.base : null,
+      files: options.files,
+      tests: options.tests,
+      fullSuite: options.fullSuite,
+      uncommitted: options.uncommitted,
+      mode: options.mode === 'shadow' ? 'shadow' : 'enforce',
+      json: options.json === null ? undefined : options.json,
+      comment: options.comment,
+      config: options.config,
+      skipTests: options.skipTests,
+      skipPipeline: options.skipPipeline,
+    });
+
+    if (res.disabled) {
+      log(`${colors.dim}ADLC done check is disabled (ADLC_DONE_CHECK=off or enabled:false). Nothing written.${colors.reset}\n`);
+      return;
+    }
+
+    log(verifier.renderHuman(res.report));
+    if (res.jsonPath) {
+      log(`\nReport: ${colors.cyan}${path.relative(options.target, res.jsonPath) || res.jsonPath}${colors.reset}`);
+    }
+    if (res.comment) {
+      const text = res.comment.posted
+        ? `${colors.green}${res.comment.updated ? 'updated' : 'posted'}${colors.reset}`
+        : `${colors.red}failed: ${res.comment.reason}${colors.reset}`;
+      log(`Issue comment: ${text}`);
+    }
+    process.exitCode = res.exitCode;
+  } catch (err) {
+    if (err.name === 'UsageError') {
+      log(`${colors.red}Usage error:${colors.reset} ${err.message}\n`);
+      process.exitCode = 3;
+      return;
+    }
+    throw err;
+  }
+}
+
 function promptsCommand(promptIndex) {
   const promptsDir = getPromptsDir();
   const promptMap = {
@@ -1095,6 +1178,9 @@ switch (options.command) {
   case 'verify':
   case 'hitl':
     verifyCommand(options);
+    break;
+  case 'done-check':
+    doneCheckCommand(options);
     break;
   case 'worktree':
     worktreeCommand(options);
