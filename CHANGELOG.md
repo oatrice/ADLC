@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `adlc done-check`: verifies an agent's done claim against repository state (claimed vs changed diff, mapped test commands, head pipeline via `glab`, base-branch divergence). Verdict precedence `fail > inconclusive > pass`, `--mode shadow` for a trial rollout, `ADLC_DONE_CHECK=off` kill switch, JSON report (`adlc.verify/1`), and an in-place issue comment with `--comment`. Configuration via `.adlc/verify.json` (`testMap`, `defaultCommand`, `timeoutMs`).
+- `tests/verify.test.js`: coverage for diff claims, test/pipeline status mapping, verdict precedence, shadow mode, kill switch, JSON schema, and fail-closed checker exceptions.
+- `docs/playbooks/verify-done-claims.md` and `skills/adlc-done-check/SKILL.md`: pass/fail/inconclusive examples and when-to-run guidance for reviewers and worker loops.
 - `adlc worktree`: isolated Git worktree manager (`list` | `create` | `clean`) so parallel agent pipelines do not share branches, `adlc/` artifacts, or the Git index. Registers `.worktrees/` in `.gitignore` automatically and reports per-worktree document status (`spec.md`, `plan.md`, `review.md`).
 - `skills/adlc-doc-reviewer/SKILL.md`: adversarial system-architect sub-agent skill that audits `intent.md`, `spec.md`, and `plan.md` in an isolated worktree, writes `adlc/review.md`, and ticks `- [x] **Reviewed by AI Architect**` only when the plan passes.
 - `prompts/05_worktree_subagent_review_prompt.md`: ready-to-use dispatch prompt for the reviewer sub-agent.

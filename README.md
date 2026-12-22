@@ -192,6 +192,32 @@ cp -R skills/adlc-doc-reviewer ~/.gemini/antigravity-cli/skills/
 - ถ้าไม่ผ่าน จะคืนสถานะ `REVISION_REQUIRED` และไม่แตะโค้ด implementation
 - Prompt สำเร็จรูปสำหรับเรียกใช้อยู่ใน [`prompts/05_worktree_subagent_review_prompt.md`](./prompts/05_worktree_subagent_review_prompt.md)
 
+### 10. ตรวจคำอ้างว่า "งานเสร็จ" ด้วยหลักฐานจริง (Done-Claim Check)
+`adlc done-check` ตรวจคำอ้างของ Agent กับสถานะจริงของ repo: ไฟล์ที่อ้างว่าเปลี่ยน, เทสต์ที่ผูกไว้, pipeline ของ head SHA และ base branch โดยไม่เขียนอะไรลง repo และไม่ปิดการ์ดหรือ merge เอง:
+
+```bash
+# ตรวจว่าไฟล์ที่อ้างเปลี่ยนจริง และเทสต์ผ่าน
+adlc done-check --files lib/verify.js,tests/verify.test.js --tests "node tests/verify.test.js"
+
+# ตรวจ MR ของ branch นี้ พร้อมคอมเมนต์ลงการ์ด #217 (อัปเดตคอมเมนต์เดิมแทนการโพสต์ซ้ำ)
+adlc done-check --issue 217 --mr 169 --comment
+
+# โหมดลอง (รายงานอย่างเดียว ไม่เปลี่ยน exit code) และสวิตช์ปิด
+adlc done-check --mode shadow
+ADLC_DONE_CHECK=off adlc done-check
+```
+
+| ผล | Exit | ความหมาย |
+| --- | --- | --- |
+| pass | 0 | ทุกด่านผ่าน ปิดการ์ด/merge ได้ |
+| fail | 1 | ไฟล์ที่อ้างไม่เปลี่ยน มีไฟล์เปลี่ยนไม่ถูกอ้าง หรือเทสต์/pipeline แดง |
+| inconclusive | 2 | ตรวจไม่ได้ (ไม่มี MR, glab ใช้ไม่ได้, ไม่มี mapping, ถูก skip) ห้ามถือว่าผ่าน |
+
+- ค่าที่ผูกเทสต์ตั้งได้ที่ `.adlc/verify.json` (`testMap`, `defaultCommand`, `timeoutMs`)
+- รายงาน JSON schema `adlc.verify/1` อยู่ที่ `adlc/verify-report.json`
+- รายละเอียดและตัวอย่างครบ 3 แบบ (pass / fail / inconclusive) อยู่ที่ [`docs/playbooks/verify-done-claims.md`](./docs/playbooks/verify-done-claims.md) และ skill [`skills/adlc-done-check`](./skills/adlc-done-check/SKILL.md)
+- คำสั่ง `adlc verify` เดิม (HITL evidence dispatch) ยังทำงานเหมือนเดิม ไม่ถูกแทนที่
+
 ---
 
 ## 📂 กรณีศึกษาจริง (Case Studies)
