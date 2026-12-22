@@ -291,6 +291,22 @@ async function main() {
     console.log('  ✔ Test 11 passed: exceptions fail closed');
   }
 
+  // =====================================================================
+  // Test 12: a chatty command is not killed at Node's 1 MB default buffer
+  // =====================================================================
+  {
+    const res = verify.defaultRunCommand(
+      `node -e "process.stderr.write('x'.repeat(2*1024*1024)); process.stdout.write('done')"`,
+      { cwd: process.cwd(), timeoutMs: 60000 }
+    );
+    assert.strictEqual(res.error, null, 'must not hit ENOBUFS');
+    assert.strictEqual(res.status, 0);
+    assert.match(res.stdout, /done/);
+    assert.ok(res.stderr.length >= 2 * 1024 * 1024, 'full stderr is captured');
+
+    console.log('  ✔ Test 12 passed: large output is not truncated into a failure');
+  }
+
   console.log('\nAll ADLC Done-Claim Verifier tests passed.\n');
 }
 
